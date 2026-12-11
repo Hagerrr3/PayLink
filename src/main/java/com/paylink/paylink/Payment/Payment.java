@@ -3,29 +3,52 @@ package com.paylink.paylink.Payment;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-public abstract class Payment 
-{
-
+public abstract class Payment {
     private Long id;
-    private final BigDecimal amount;
-    private final BigDecimal fee;
-    private final LocalDateTime createdAt = LocalDateTime.now();
-   // private PaymentStatus status = PaymentStatus.INITIATED;
+    private BigDecimal amount;
+    private BigDecimal fee;
+    private BigDecimal totalAmount;
+    private LocalDateTime createdAt;
 
-    protected Payment(BigDecimal amount, BigDecimal fee) {
-        this.amount = amount;
-        this.fee = fee;
+    // Relationships from diagram
+    private PaymentState currentState;
+    // private Hold hold;
+    // private User initiatedBy;
+    // private AgentRole processedBy;
+    // private Wallet wallet;
+
+    // public Payment(Long id, BigDecimal amount, BigDecimal fee, User initiatedBy, Wallet wallet) {
+    //     this.id = id;
+    //     this.amount = amount;
+    //     this.fee = fee;
+    //     this.totalAmount = amount.add(fee);
+    //     this.createdAt = LocalDateTime.now();
+    //     // this.initiatedBy = initiatedBy;
+    //     // this.wallet = wallet;
+    //     // this.currentState = new InitiatedState(); // Default initial state
+    // }
+
+    public void process() {
+        if (currentState != null) {
+            currentState.handle(this);
+        }
     }
 
-    public BigDecimal getTotal() {
-        return amount.add(fee);
+    public void changeState(PaymentState state) {
+        this.currentState = state;
     }
 
-    
-
+    // Getters and Setters
     public Long getId() { return id; }
     public BigDecimal getAmount() { return amount; }
     public BigDecimal getFee() { return fee; }
+    public BigDecimal getTotalAmount() { return totalAmount; }
     public LocalDateTime getCreatedAt() { return createdAt; }
-   // public PaymentStatus getStatus() { return status; }
+    public PaymentState getCurrentState() { return currentState; }
+    // public Hold getHold() { return hold; }
+    // public void setHold(Hold hold) { this.hold = hold; }
+    // public User getInitiatedBy() { return initiatedBy; }
+    // public AgentRole getProcessedBy() { return processedBy; }
+    // public void setProcessedBy(AgentRole processedBy) { this.processedBy = processedBy; }
+    // public Wallet getWallet() { return wallet; }
 }
