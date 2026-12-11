@@ -109,6 +109,7 @@ package "Payment Processing" {
     class FailedState
     class UnknownState
     class RefundedState
+    class RejectedState
 
     PaymentState <|.. InitiatedState
     PaymentState <|.. FundsHeldState
@@ -117,6 +118,8 @@ package "Payment Processing" {
     PaymentState <|.. FailedState
     PaymentState <|.. UnknownState
     PaymentState <|.. RefundedState
+    PaymentState <|.. RejectedState
+
 
     Payment "1" --> "1" PaymentState : currentState
     Payment "1" --> "0..1" Hold
