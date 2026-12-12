@@ -1,19 +1,21 @@
 package com.paylink.paylink.Payment;
 
 import java.math.BigDecimal;
+import com.paylink.paylink.AccountsAndWallet.User;
+import com.paylink.paylink.AccountsAndWallet.Wallet;
+import com.paylink.paylink.BillerCatalog.Service;
 
-public class BillPayment extends Payment 
-{
+public class BillPayment extends Payment {
     private String billReference;
-    // private Service service;
+    private Service service;
 
-    // public BillPayment(Long id, BigDecimal amount, BigDecimal fee, User initiatedBy, Wallet wallet, 
-    //                    String billReference, Service service) {
-    //     super(id, amount, fee, initiatedBy, wallet);
-    //     this.billReference = billReference;
-    //     this.service = service;
-    // }
+    public BillPayment(Long id, BigDecimal amount, BigDecimal fee, User initiatedBy, Wallet wallet,
+                   String billReference, Service service) {
+        super(id, amount, fee, initiatedBy, wallet);
+        this.billReference = billReference;
+        this.service = service;
+     }
 
-    // public String getBillReference() { return billReference; }
-    // public Service getService() { return service; }
+    public String getBillReference() { return billReference; }
+    public Service getService() { return service; }
 }
