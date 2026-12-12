@@ -1,0 +1,48 @@
+@startuml PayLink_Payment_State
+hide empty description
+
+[*] --> Initiated
+
+state "Funds Held" as FundsHeld
+state "Sent To Biller" as SentToBiller
+
+Initiated --> FundsHeld : Fraud checks pass and funds sufficient / place hold
+Initiated --> Rejected : Fraud check fails or insufficient funds
+
+FundsHeld --> SentToBiller : Request sent to biller
+
+SentToBiller --> Completed : Biller confirms
+SentToBiller --> Failed : Biller refuses
+SentToBiller --> Unknown : No answer within 10 s
+
+Unknown --> Completed : Biller later confirms (callback, retry or settlement file)
+Unknown --> Failed : Biller later refuses or reconciliation finds no payment
+
+Failed --> Refunded : Hold released to wallet
+
+Completed --> [*]
+Rejected --> [*]
+Refunded --> [*]
+
+note right of Unknown
+  Funds remain held.
+  Never refunded automatically.
+  Re-queried after 1, 5 and 15 minutes,
+  then waits for reconciliation.
+end note
+
+note right of Rejected
+  No funds were held.
+  No refund is required.
+end note
+
+note right of Completed
+  Fee income and agent commission
+  are credited only here.
+end note
+
+note right of Refunded
+  Held amount (bill + fee) returned
+  to the customer's available balance.
+end note
+@enduml
