@@ -36,10 +36,16 @@ public abstract class Payment {
       currentState.handle(this);
     }
   }
-
+  
   public void changeState(PaymentState state) {
-    this.currentState = state;
-  }
+        if (!currentState.canMoveTo(state)) {
+            throw new IllegalStateException(
+                    "Illegal payment state change: "
+                    + currentState.getClass().getSimpleName() + " -> "
+                    + state.getClass().getSimpleName());
+        }
+        this.currentState = state;
+    }
 
   public Long getId() {
     return id;
