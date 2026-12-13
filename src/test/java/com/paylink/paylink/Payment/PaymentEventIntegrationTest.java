@@ -8,15 +8,19 @@ import com.paylink.paylink.Notifications.events.PaymentCompletedEvent;
 import com.paylink.paylink.Notifications.events.PaymentFailedEvent;
 import com.paylink.paylink.Notifications.model.NotificationChannel;
 import com.paylink.paylink.Notifications.service.NotificationService;
+import com.paylink.paylink.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
+@Import(TestcontainersConfiguration.class)
 class PaymentEventIntegrationTest {
+
   @MockitoBean private PaymentSubmissionProvider paymentSubmissionProvider;
 
   @Autowired private ApplicationEventPublisher eventPublisher;
