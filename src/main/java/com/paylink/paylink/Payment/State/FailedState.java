@@ -6,9 +6,9 @@ import com.paylink.paylink.Payment.PaymentState;
 public class FailedState implements PaymentState {
   @Override
   public void handle(Payment payment) {}
-    
+
   @Override
-    public boolean canMoveTo(PaymentState next) {
-        return next instanceof RefundedState;
-    }
+  public boolean canMoveTo(PaymentState next) {
+    return next instanceof RefundedState;
+  }
 }

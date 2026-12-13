@@ -27,8 +27,8 @@
 //   private final WalletService walletService;
 //   private final FeeCalculator feeCalculator;
 //   private final FraudCheckService fraudCheckService;
-//   
-//  
+//
+//
 
 //   public PaymentService(
 //       WalletService walletService,
@@ -40,7 +40,7 @@
 //     this.feeCalculator = feeCalculator;
 //     this.fraudCheckService = fraudCheckService;
 //     this.idempotencyService = idempotencyService;
-//     
+//
 //   }
 
 //   public Payment createPayment(
@@ -49,12 +49,12 @@
 //       Service service,
 //       String billReference,
 //       BigDecimal amount
-//        ) 
-//     
+//        )
+//
 //     if (existing != null) {
 //       return existing;
 //     }
-//   
+//
 //     BigDecimal fee = feeCalculator.calculateFee(service, amount);
 //     return new BillPayment(null, amount, fee, user, wallet, billReference, service);
 //   }
