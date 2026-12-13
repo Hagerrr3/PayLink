@@ -7,10 +7,18 @@ spring:
     password: ${DB_PASSWORD:paylink}
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: update
     open-in-view: false
   flyway:
     enabled: true
+
+paylink:
+  accounts:
+    initial-admin:       # leave blank to skip seeding; set via environment in docker compose
+      full-name: ${INITIAL_ADMIN_NAME:}
+      email: ${INITIAL_ADMIN_EMAIL:}
+      password: ${INITIAL_ADMIN_PASSWORD:}
+
 
 management:
   endpoints:
