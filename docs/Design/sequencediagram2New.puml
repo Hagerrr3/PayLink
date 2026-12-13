@@ -1,0 +1,84 @@
+@startuml PayLink_Refund_Failed_Payment
+title PayLink - Refund a Failed Payment (Sequence Diagram)
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam participantPadding 15
+skinparam NoteBackgroundColor #FFF8DC
+
+participant "Payment Service" as PS
+database "Payment Repository" as PR
+database "Refund Repository" as RR
+participant "Wallet Service" as W
+participant "Notification Service" as N
+actor Customer
+
+note over PS, RR
+  Operation names follow the PayLink class diagram.
+  Refund Repository enforces one refund per payment
+  (unique paymentId), so no refund row is written
+  for a payment that is not eligible.
+end note
+
+note over PS, W
+  A FAILED payment only has money HELD (never captured).
+  Refund = releaseHold: held balance goes back to available
+  balance (bill + fee). Payment then moves FAILED -> REFUNDED.
+  An UNKNOWN payment is never eligible.
+end note
+
+== Failure Detection ==
+[-> PS : refundFailedPayment(paymentId)
+
+== Payment Retrieval ==
+PS -> PR : getPaymentById(paymentId)
+PR --> PS : payment or null
+
+alt Original payment not found
+    PS -->] : refundError(PAYMENT_NOT_FOUND)
+else Payment found
+
+    == Eligibility and Duplicate Check ==
+    PS -> PS : validateRefundEligibility(payment)\n[state = FAILED and hold status = HELD]
+
+    alt Payment not eligible
+        PS -->] : refundRejected(NOT_ELIGIBLE)
+        note right of PS : No refund record. Wallet not called.
+    else Payment eligible
+        PS -> RR : findRefundByPaymentId(paymentId)
+        RR --> PS : existingRefund or null
+
+        alt Payment already refunded
+            PS -->] : existingRefundResult(refundId, status)
+            note right of PS : Idempotent. Wallet not called again.
+        else Not yet refunded
+            PS -> RR : createRefund(paymentId, amount, PROCESSING)
+            RR --> PS : refundId
+
+            == Release Held Funds ==
+            PS -> W : releaseHold(hold)
+
+            alt Release fails
+                W --> PS : releaseFailed(reason)
+                PS -> RR : updateRefundStatus(refundId, FAILED)
+                RR --> PS : statusUpdated
+                PS ->> N : send(refund could not be completed yet)
+                N -->> Customer : Notification
+                PS -->] : refundFailed(refundId, reason)
+                note right of PS : Payment stays FAILED.
+            else Release succeeds
+                W --> PS : releaseConfirmed
+                note right of W : Wallet Service writes the ledger entry\nand the audit record (who, when, why).
+                PS -> RR : updateRefundStatus(refundId, COMPLETED)
+                RR --> PS : statusUpdated
+                PS -> PR : updatePaymentState(paymentId, REFUNDED)
+                PR --> PS : stateUpdated
+                PS ->> N : send(REFUNDED)
+                N -->> Customer : Amount returned to your wallet
+                PS -->] : refundCompleted(refundId)
+            end
+        end
+    end
+end
+@enduml
