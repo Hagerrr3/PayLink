@@ -4,6 +4,6 @@ import com.paylink.paylink.Payment.Payment;
 import com.paylink.paylink.Payment.PaymentState;
 
 public class CompletedState implements PaymentState {
-    @Override
-    public void handle(Payment payment) { }
+  @Override
+  public void handle(Payment payment) {}
 }

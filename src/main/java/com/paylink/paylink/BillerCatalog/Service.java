@@ -1,5 +1,3 @@
 package com.paylink.paylink.BillerCatalog;
 
-public class Service {
-    
-}
+public class Service {}
