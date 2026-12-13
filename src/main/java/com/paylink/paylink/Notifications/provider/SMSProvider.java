@@ -1,4 +1,3 @@
-
 package com.paylink.paylink.Notifications.provider;
 
 import com.paylink.paylink.Notifications.model.Notification;
@@ -10,18 +9,15 @@ import org.springframework.stereotype.Component;
 @Component
 public class SMSProvider implements NotificationProvider {
 
-    private static final Logger log =
-            LoggerFactory.getLogger(SMSProvider.class);
+  private static final Logger log = LoggerFactory.getLogger(SMSProvider.class);
 
-    @Override
-    public NotificationChannel getChannel() {
-        return NotificationChannel.SMS;
-    }
+  @Override
+  public NotificationChannel getChannel() {
+    return NotificationChannel.SMS;
+  }
 
-    @Override
-    public void send(Notification notification) {
-        log.info("SMS sent to {}: {}",
-                notification.getRecipient(),
-                notification.getMessage());
-    }
+  @Override
+  public void send(Notification notification) {
+    log.info("SMS sent to {}: {}", notification.getRecipient(), notification.getMessage());
+  }
 }
