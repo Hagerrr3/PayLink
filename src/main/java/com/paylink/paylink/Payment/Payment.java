@@ -31,20 +31,35 @@ public abstract class Payment {
     this.currentState = new InitiatedState();
   }
 
-  public void process() {
-    if (currentState != null) {
-      currentState.handle(this);
-    }
+  public void holdFunds() {
+    currentState.holdFunds(this);
+  }
+
+  public void reject() {
+    currentState.reject(this);
+  }
+
+  public void submit() {
+    currentState.submit(this);
+  }
+
+  public void complete() {
+    currentState.complete(this);
+  }
+
+  public void fail() {
+    currentState.fail(this);
+  }
+
+  public void markUnknown() {
+    currentState.markUnknown(this);
+  }
+
+  public void refund() {
+    currentState.refund(this);
   }
 
   public void changeState(PaymentState state) {
-    if (!currentState.canMoveTo(state)) {
-      throw new IllegalStateException(
-          "Illegal payment state change: "
-              + currentState.getClass().getSimpleName()
-              + " -> "
-              + state.getClass().getSimpleName());
-    }
     this.currentState = state;
   }
 

@@ -5,10 +5,12 @@ import com.paylink.paylink.Payment.PaymentState;
 
 public class UnknownState implements PaymentState {
   @Override
-  public void handle(Payment payment) {}
+  public void complete(Payment payment) {
+    payment.changeState(new CompletedState());
+  }
 
   @Override
-  public boolean canMoveTo(PaymentState next) {
-    return next instanceof CompletedState || next instanceof FailedState;
+  public void fail(Payment payment) {
+    payment.changeState(new FailedState());
   }
 }
