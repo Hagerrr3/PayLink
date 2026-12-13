@@ -100,4 +100,20 @@
 //     payment.changeState(new RefundedState());
 //     return new Refund(payment, payment.getTotalAmount(), "BILLER_FAILURE");
 //   }
+
+/*
+      SubmissionResult result = provider.submit(payment);
+      switch (result.getStatus()) {
+        case COMPLETED -> {
+          payment.complete();
+          walletService.captureHold(hold);
+        }
+        case FAILED -> {
+          payment.fail();
+          refundFailedPayment(payment);
+        }
+        case UNKNOWN -> payment.markUnknown();
+        case PENDING -> { }
+      }
+ */
 // }
