@@ -1,10 +1,11 @@
 package com.paylink.paylink.Payment;
 
 import static org.mockito.Mockito.verify;
-import com.paylink.paylink.Notifications.observer.PaymentNotificationObserver;
+
 import com.paylink.paylink.Notifications.events.PaymentCompletedEvent;
 import com.paylink.paylink.Notifications.events.PaymentFailedEvent;
 import com.paylink.paylink.Notifications.model.NotificationChannel;
+import com.paylink.paylink.Notifications.observer.PaymentNotificationObserver;
 import com.paylink.paylink.Notifications.service.NotificationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

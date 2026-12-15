@@ -34,7 +34,7 @@ class PaymentServiceTest {
   void shouldPublishCompletedEventWhenPaymentSucceeds() {
 
     when(payment.getId()).thenReturn(1L);
-   // when(paymentSubmissionProvider.submit(payment)).thenReturn("RECEIPT-123");
+    // when(paymentSubmissionProvider.submit(payment)).thenReturn("RECEIPT-123");
 
     paymentService.processPayment(payment, "test@example.com", NotificationChannel.EMAIL);
 
