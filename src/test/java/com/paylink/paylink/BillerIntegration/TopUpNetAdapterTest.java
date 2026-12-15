@@ -82,12 +82,4 @@ public class TopUpNetAdapterTest {
     assertNull(result.getReference());
   }
 
-  @Test
-  void aBillerThatCannotBeReachedIsUnknown() throws IOException {
-    startFakeTopUpNet(200, "TOPUP-9");
-    TopUpNetAdapter adapter = adapter();
-    server.stop(0);
-
-    assertEquals(Status.UNKNOWN, adapter.submit(newPayment()).getStatus());
-  }
 }

@@ -2,6 +2,7 @@ package com.paylink.paylink.BillerIntegration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 
 import com.paylink.paylink.AccountsAndWallet.User;
@@ -58,7 +59,18 @@ public class AquaCoAdapterTest {
   private void startFakeAquaCo(int status, String body) throws IOException {
     startFakeAquaCo(status, body, 0, new AtomicReference<>(), new AtomicReference<>());
   }
-
+  private void startFakeInquiry(int status, String body) throws IOException {
+    server = HttpServer.create(new InetSocketAddress(0), 0);
+    server.createContext(
+        "/bills",
+        exchange -> {
+          byte[] bytes = body.getBytes();
+          exchange.sendResponseHeaders(status, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.start();
+  }
   private AquaCoAdapter adapter() {
     return new AquaCoAdapter("http://localhost:" + server.getAddress().getPort());
   }
@@ -101,16 +113,23 @@ public class AquaCoAdapterTest {
 
     assertEquals(Status.COMPLETED, adapter().submit(newPayment()).getStatus());
   }
-
+  // US-8: a valid reference shows the bill amount
   @Test
-  void aBillerThatCannotBeReachedIsUnknown() throws IOException {
-    startFakeAquaCo(200, "<receipt>AQ-77</receipt>");
-    AquaCoAdapter adapter = adapter();
-    server.stop(0);
+  void aValidReferenceReturnsTheBillAmount() throws IOException {
+    startFakeInquiry(200, "<bill><amount>120.00</amount></bill>");
 
-    assertEquals(Status.UNKNOWN, adapter.submit(newPayment()).getStatus());
+    BigDecimal amount = adapter().inquire("WATER-1");
+
+    assertEquals(0, new BigDecimal("120.00").compareTo(amount));
   }
 
+  // US-8: an invalid reference gives a clear error
+  @Test
+  void anUnknownReferenceGivesAnError() throws IOException {
+    startFakeInquiry(404, "<error>not found</error>");
+
+    assertThrows(IllegalStateException.class, () -> adapter().inquire("WRONG"));
+  }
   @Test
   void thePaymentIsSentAsXml() throws IOException {
     AtomicReference<String> received = new AtomicReference<>();

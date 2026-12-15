@@ -25,9 +25,44 @@ public class ElectroCoAdapter extends BillerAdapter
     return "ELECTROCO";
   }
 
-  @Override
+ @Override
   public BigDecimal inquire(String reference) {
-    throw new UnsupportedOperationException("not implemented yet");
+    HttpRequest request =
+        HttpRequest.newBuilder()
+            .uri(URI.create(baseUrl + "/bills/" + reference))
+            .timeout(Duration.ofSeconds(4))
+            .header("Accept", "application/json")
+            .GET()
+            .build();
+
+    try {
+      HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() != 200) {
+        throw new IllegalStateException(
+            "ElectroCo inquiry failed for reference " + reference + " with status " + response.statusCode());
+      }
+      return parseAmountFromResponse(response.body());
+    } catch (IOException | InterruptedException e) {
+      if (e instanceof InterruptedException) {
+        Thread.currentThread().interrupt();
+      }
+      throw new IllegalStateException("ElectroCo inquiry error for reference " + reference, e);
+    }
+  }
+
+  private BigDecimal parseAmountFromResponse(String body) {
+    if (body == null || body.isBlank()) {
+      throw new IllegalArgumentException("Empty inquiry response");
+    }
+    String trimmed = body.trim();
+    // Supports either a raw number ("350.00") or simple JSON like {"amount":350.00}
+    int idx = trimmed.indexOf("\"amount\"");
+    if (idx >= 0) {
+      int colon = trimmed.indexOf(':', idx);
+      String afterColon = trimmed.substring(colon + 1).replaceAll("[^0-9.]", " ").trim().split("\\s+")[0];
+      return new BigDecimal(afterColon);
+    }
+    return new BigDecimal(trimmed);
   }
 
   @Override

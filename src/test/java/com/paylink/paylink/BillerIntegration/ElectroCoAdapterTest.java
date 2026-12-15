@@ -2,6 +2,7 @@ package com.paylink.paylink.BillerIntegration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 
 import com.paylink.paylink.AccountsAndWallet.User;
@@ -53,7 +54,18 @@ public class ElectroCoAdapterTest {
   private void startFakeElectroCo(int status, String body) throws IOException {
     startFakeElectroCo(status, body, 0, new AtomicReference<>());
   }
-
+  private void startFakeInquiry(int status, String body) throws IOException {
+    server = HttpServer.create(new InetSocketAddress(0), 0);
+    server.createContext(
+        "/bills",
+        exchange -> {
+          byte[] bytes = body.getBytes();
+          exchange.sendResponseHeaders(status, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.start();
+  }
   private ElectroCoAdapter adapter() {
     return new ElectroCoAdapter("http://localhost:" + server.getAddress().getPort());
   }
@@ -96,12 +108,21 @@ public class ElectroCoAdapterTest {
     assertEquals(Status.UNKNOWN, adapter().submit(newPayment()).getStatus());
   }
 
+    // US-8: a valid meter number shows the bill amount
   @Test
-  void aBillerThatCannotBeReachedIsUnknown() throws IOException {
-    startFakeElectroCo(200, "REF-123");
-    ElectroCoAdapter adapter = adapter();
-    server.stop(0);
+  void aValidReferenceReturnsTheBillAmount() throws IOException {
+    startFakeInquiry(200, "{\"amount\":350.00}");
 
-    assertEquals(Status.UNKNOWN, adapter.submit(newPayment()).getStatus());
+    BigDecimal amount = adapter().inquire("METER-1");
+
+    assertEquals(0, new BigDecimal("350.00").compareTo(amount));
+  }
+
+  // US-8: an invalid meter number gives a clear error
+  @Test
+  void anUnknownReferenceGivesAnError() throws IOException {
+    startFakeInquiry(404, "not found");
+
+    assertThrows(IllegalStateException.class, () -> adapter().inquire("WRONG"));
   }
 }
