@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import com.paylink.paylink.BillerIntegration.PaymentSubmissionProvider;
+import com.paylink.paylink.BillerIntegration.SubmissionResult;
 import com.paylink.paylink.Notifications.events.PaymentCompletedEvent;
 import com.paylink.paylink.Notifications.events.PaymentFailedEvent;
 import com.paylink.paylink.Notifications.model.NotificationChannel;
@@ -32,40 +33,35 @@ class PaymentServiceTest {
 
   @Test
   void shouldPublishCompletedEventWhenPaymentSucceeds() {
-
     when(payment.getId()).thenReturn(1L);
-    // when(paymentSubmissionProvider.submit(payment)).thenReturn("RECEIPT-123");
+    when(paymentSubmissionProvider.submit(payment))
+        .thenReturn(new SubmissionResult(SubmissionResult.Status.COMPLETED, "RECEIPT-123"));
 
     paymentService.processPayment(payment, "test@example.com", NotificationChannel.EMAIL);
 
     verify(eventPublisher).publishEvent(any(PaymentCompletedEvent.class));
-
     verify(eventPublisher, never()).publishEvent(any(PaymentFailedEvent.class));
   }
 
   @Test
   void shouldPublishFailedEventWhenPaymentFails() {
-
     when(payment.getId()).thenReturn(2L);
     when(paymentSubmissionProvider.submit(payment)).thenReturn(null);
 
     paymentService.processPayment(payment, "test@example.com", NotificationChannel.EMAIL);
 
     verify(eventPublisher).publishEvent(any(PaymentFailedEvent.class));
-
     verify(eventPublisher, never()).publishEvent(any(PaymentCompletedEvent.class));
   }
 
   @Test
   void shouldNotPublishFailureEventWhenPaymentResultIsUnknown() {
-
     when(paymentSubmissionProvider.submit(payment))
         .thenThrow(new RuntimeException("Connection timeout"));
 
     paymentService.processPayment(payment, "test@example.com", NotificationChannel.EMAIL);
 
     verify(eventPublisher, never()).publishEvent(any(PaymentFailedEvent.class));
-
     verify(eventPublisher, never()).publishEvent(any(PaymentCompletedEvent.class));
   }
 }
