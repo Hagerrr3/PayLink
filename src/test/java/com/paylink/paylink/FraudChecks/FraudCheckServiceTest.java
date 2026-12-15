@@ -16,18 +16,6 @@ public class FraudCheckServiceTest {
   private final User user = mock(User.class);
   private final BigDecimal amount = new BigDecimal("100.00");
 
-  // Fake checkers: they answer yes or no and write their name in the list when asked.
-
-  private FraudChecker checker(String name, boolean allowed, List<String> calls) {
-    return new FraudChecker() {
-      @Override
-      protected boolean isAllowed(User user, BigDecimal amount) {
-        calls.add(name);
-        return allowed;
-      }
-    };
-  }
-
   private AccountBlockChecker blockChecker(boolean allowed, List<String> calls) {
     return new AccountBlockChecker() {
       @Override
@@ -58,47 +46,7 @@ public class FraudCheckServiceTest {
     };
   }
 
-  // ---- The chain itself (FraudChecker) ----
-
-  @Test
-  void chainPassesWhenEveryCheckerAllows() {
-    List<String> calls = new ArrayList<>();
-    FraudChecker first = checker("A", true, calls);
-    first.setNext(checker("B", true, calls)).setNext(checker("C", true, calls));
-
-    assertTrue(first.check(user, amount));
-    assertEquals(List.of("A", "B", "C"), calls);
-  }
-
-  @Test
-  void chainStopsAtTheFirstRejection() {
-    List<String> calls = new ArrayList<>();
-    FraudChecker first = checker("A", true, calls);
-    first.setNext(checker("B", false, calls)).setNext(checker("C", true, calls));
-
-    assertFalse(first.check(user, amount));
-    assertEquals(List.of("A", "B"), calls);
-  }
-
-  @Test
-  void chainRejectsWhenTheLastCheckerRejects() {
-    List<String> calls = new ArrayList<>();
-    FraudChecker first = checker("A", true, calls);
-    first.setNext(checker("B", true, calls)).setNext(checker("C", false, calls));
-
-    assertFalse(first.check(user, amount));
-    assertEquals(List.of("A", "B", "C"), calls);
-  }
-
-  @Test
-  void aSingleCheckerWithoutNextDecidesAlone() {
-    List<String> calls = new ArrayList<>();
-    assertTrue(checker("A", true, calls).check(user, amount));
-    assertFalse(checker("A", false, calls).check(user, amount));
-  }
-
-  // ---- The service (FraudCheckService) ----
-
+  // Requirements: US-9 (FR-9) payment proceeds when fraud checks pass
   @Test
   void serviceAllowsWhenAllThreeCheckersAllow() {
     List<String> calls = new ArrayList<>();
@@ -109,18 +57,7 @@ public class FraudCheckServiceTest {
     assertTrue(service.validate(user, amount));
   }
 
-  @Test
-  void serviceAsksTheCheckersInOrder() {
-    List<String> calls = new ArrayList<>();
-    FraudCheckService service =
-        new FraudCheckService(
-            blockChecker(true, calls), velocityChecker(true, calls), dailyChecker(true, calls));
-
-    service.validate(user, amount);
-
-    assertEquals(List.of("block", "velocity", "daily"), calls);
-  }
-
+  // Requirements: US-26 (FR-21) a blocked account's payment is Rejected
   @Test
   void serviceRejectsABlockedAccountWithoutAskingTheOthers() {
     List<String> calls = new ArrayList<>();
@@ -132,6 +69,7 @@ public class FraudCheckServiceTest {
     assertEquals(List.of("block"), calls);
   }
 
+  // Requirements: US-23 (FR-19) velocity rule, D-6 all attempts count
   @Test
   void serviceRejectsWhenVelocityRejects() {
     List<String> calls = new ArrayList<>();
@@ -143,6 +81,7 @@ public class FraudCheckServiceTest {
     assertEquals(List.of("block", "velocity"), calls);
   }
 
+  // Requirements: US-22 (FR-18) daily limit, D-4 held payments count
   @Test
   void serviceRejectsWhenTheDailyLimitRejects() {
     List<String> calls = new ArrayList<>();

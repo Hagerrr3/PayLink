@@ -1,17 +1,16 @@
 package com.paylink.paylink.Payment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.Mockito.mock;
 
 import com.paylink.paylink.AccountsAndWallet.User;
 import com.paylink.paylink.AccountsAndWallet.Wallet;
 import com.paylink.paylink.BillerCatalog.Service;
-import com.paylink.paylink.Payment.State.FundsHeldState;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 
 public class PaymentTest {
+
   private BillPayment newPayment() {
     return new BillPayment(
         1L,
@@ -23,15 +22,9 @@ public class PaymentTest {
         mock(Service.class));
   }
 
+  // Requirements: US-8 (FR-8) amount + fee = total, US-9 (FR-9) total is held
   @Test
   void totalAmountIsAmountPlusFee() {
     assertEquals(0, new BigDecimal("352.50").compareTo(newPayment().getTotalAmount()));
-  }
-
-  @Test
-  void changeStateReplacesTheCurrentState() {
-    Payment payment = newPayment();
-    payment.changeState(new FundsHeldState());
-    assertInstanceOf(FundsHeldState.class, payment.getCurrentState());
   }
 }

@@ -73,99 +73,15 @@ public class PaymentStateTest {
     return payment;
   }
 
-  @Test
-  void fundsHeldPaymentCanBeSubmitted() {
-    Payment payment = fundsHeld();
-    payment.submit();
-    assertInstanceOf(SubmittedState.class, payment.getCurrentState());
-  }
+  // ---- Initiated ----
 
-  @Test
-  void fundsHeldPaymentCannotBeCompleted() {
-    assertThrows(IllegalStateException.class, () -> fundsHeld().complete());
-  }
-
-  @Test
-  void submittedPaymentCanBeCompleted() {
-    Payment payment = submitted();
-    payment.complete();
-    assertInstanceOf(CompletedState.class, payment.getCurrentState());
-  }
-
-  @Test
-  void submittedPaymentCanFail() {
-    Payment payment = submitted();
-    payment.fail();
-    assertInstanceOf(FailedState.class, payment.getCurrentState());
-  }
-
-  @Test
-  void submittedPaymentCanBecomeUnknown() {
-    Payment payment = submitted();
-    payment.markUnknown();
-    assertInstanceOf(UnknownState.class, payment.getCurrentState());
-  }
-
-  @Test
-  void submittedPaymentCannotBeRefunded() {
-    assertThrows(IllegalStateException.class, () -> submitted().refund());
-  }
-
-  @Test
-  void unknownPaymentCanBeCompleted() {
-    Payment payment = unknown();
-    payment.complete();
-    assertInstanceOf(CompletedState.class, payment.getCurrentState());
-  }
-
-  @Test
-  void unknownPaymentCanFail() {
-    Payment payment = unknown();
-    payment.fail();
-    assertInstanceOf(FailedState.class, payment.getCurrentState());
-  }
-
-  @Test
-  void unknownPaymentIsNeverRefundedDirectly() {
-    assertThrows(IllegalStateException.class, () -> unknown().refund());
-  }
-
-  @Test
-  void failedPaymentCanBeRefunded() {
-    Payment payment = failed();
-    payment.refund();
-    assertInstanceOf(RefundedState.class, payment.getCurrentState());
-  }
-
-  @Test
-  void failedPaymentCannotBeCompleted() {
-    assertThrows(IllegalStateException.class, () -> failed().complete());
-  }
-
-  @Test
-  void completedPaymentIsFinal() {
-    assertThrows(IllegalStateException.class, () -> completed().fail());
-    assertThrows(IllegalStateException.class, () -> completed().refund());
-    assertThrows(IllegalStateException.class, () -> completed().markUnknown());
-  }
-
-  @Test
-  void rejectedPaymentIsFinal() {
-    assertThrows(IllegalStateException.class, () -> rejected().holdFunds());
-    assertThrows(IllegalStateException.class, () -> rejected().submit());
-  }
-
-  @Test
-  void refundedPaymentIsFinal() {
-    assertThrows(IllegalStateException.class, () -> refunded().refund());
-    assertThrows(IllegalStateException.class, () -> refunded().complete());
-  }
-
+  // Requirements: US-11 (FR-11) life cycle starts in a defined state
   @Test
   void newPaymentStartsInitiated() {
     assertInstanceOf(InitiatedState.class, newPayment().getCurrentState());
   }
 
+  // Requirements: US-9 (FR-9), US-12 (FR-12) funds are held before the biller is called
   @Test
   void initiatedPaymentCanHoldFunds() {
     Payment payment = newPayment();
@@ -173,6 +89,7 @@ public class PaymentStateTest {
     assertInstanceOf(FundsHeldState.class, payment.getCurrentState());
   }
 
+  // Requirements: US-22 (FR-18), US-26 (FR-21) payment is Rejected before any money moves
   @Test
   void initiatedPaymentCanBeRejected() {
     Payment payment = newPayment();
@@ -180,8 +97,128 @@ public class PaymentStateTest {
     assertInstanceOf(RejectedState.class, payment.getCurrentState());
   }
 
+  // Requirements: US-11 (FR-11) a payment cannot skip the hold and the biller call
   @Test
   void initiatedPaymentCannotBeCompleted() {
     assertThrows(IllegalStateException.class, () -> newPayment().complete());
+  }
+
+  // ---- FundsHeld ----
+
+  // Requirements: US-9 (FR-9) funds are held, then the biller is called
+  @Test
+  void fundsHeldPaymentCanBeSubmitted() {
+    Payment payment = fundsHeld();
+    payment.submit();
+    assertInstanceOf(SubmittedState.class, payment.getCurrentState());
+  }
+
+  // Requirements: US-11 (FR-11) only allowed transitions; the biller must be called first
+  @Test
+  void fundsHeldPaymentCannotBeCompleted() {
+    assertThrows(IllegalStateException.class, () -> fundsHeld().complete());
+  }
+
+  // Requirements: US-11 (FR-11) a refusal needs the biller to be called first (US-12)
+  @Test
+  void fundsHeldPaymentCannotFail() {
+    assertThrows(IllegalStateException.class, () -> fundsHeld().fail());
+  }
+
+  // ---- Submitted ----
+
+  // Requirements: US-9 (FR-9) biller confirmation completes the payment
+  @Test
+  void submittedPaymentCanBeCompleted() {
+    Payment payment = submitted();
+    payment.complete();
+    assertInstanceOf(CompletedState.class, payment.getCurrentState());
+  }
+
+  // Requirements: US-12 (FR-12), US-17 biller refusal makes the payment Failed
+  @Test
+  void submittedPaymentCanFail() {
+    Payment payment = submitted();
+    payment.fail();
+    assertInstanceOf(FailedState.class, payment.getCurrentState());
+  }
+
+  // Requirements: US-13 (FR-13) biller timeout makes the payment Unknown
+  @Test
+  void submittedPaymentCanBecomeUnknown() {
+    Payment payment = submitted();
+    payment.markUnknown();
+    assertInstanceOf(UnknownState.class, payment.getCurrentState());
+  }
+
+  // Requirements: US-11 (FR-11) only a Failed payment can be refunded
+  @Test
+  void submittedPaymentCannotBeRefunded() {
+    assertThrows(IllegalStateException.class, () -> submitted().refund());
+  }
+
+  // ---- Unknown ----
+
+  // Requirements: US-14 the biller confirms an Unknown payment later
+  @Test
+  void unknownPaymentCanBeCompleted() {
+    Payment payment = unknown();
+    payment.complete();
+    assertInstanceOf(CompletedState.class, payment.getCurrentState());
+  }
+
+  // Requirements: US-14 the biller refuses, or reconciliation finds nothing
+  @Test
+  void unknownPaymentCanFail() {
+    Payment payment = unknown();
+    payment.fail();
+    assertInstanceOf(FailedState.class, payment.getCurrentState());
+  }
+
+  // Requirements: US-13 (FR-13), D-2, D-8 Unknown is never refunded automatically
+  @Test
+  void unknownPaymentIsNeverRefundedDirectly() {
+    assertThrows(IllegalStateException.class, () -> unknown().refund());
+  }
+
+  // ---- Failed ----
+
+  // Requirements: US-12 (FR-12), D-1 failed payment gets its full held amount back
+  @Test
+  void failedPaymentCanBeRefunded() {
+    Payment payment = failed();
+    payment.refund();
+    assertInstanceOf(RefundedState.class, payment.getCurrentState());
+  }
+
+  // Requirements: US-11 (FR-11) invalid transition is rejected
+  @Test
+  void failedPaymentCannotBeCompleted() {
+    assertThrows(IllegalStateException.class, () -> failed().complete());
+  }
+
+  // ---- Final states ----
+
+  // Requirements: US-11 (FR-11) Completed -> Failed is rejected; D-13 refund of completed is out of
+  // scope
+  @Test
+  void completedPaymentIsFinal() {
+    assertThrows(IllegalStateException.class, () -> completed().fail());
+    assertThrows(IllegalStateException.class, () -> completed().refund());
+    assertThrows(IllegalStateException.class, () -> completed().markUnknown());
+  }
+
+  // Requirements: US-22 (FR-18), US-26 (FR-21) a rejected payment holds no money
+  @Test
+  void rejectedPaymentIsFinal() {
+    assertThrows(IllegalStateException.class, () -> rejected().holdFunds());
+    assertThrows(IllegalStateException.class, () -> rejected().submit());
+  }
+
+  // Requirements: US-11 (FR-11) Refunded is a final state
+  @Test
+  void refundedPaymentIsFinal() {
+    assertThrows(IllegalStateException.class, () -> refunded().refund());
+    assertThrows(IllegalStateException.class, () -> refunded().complete());
   }
 }
