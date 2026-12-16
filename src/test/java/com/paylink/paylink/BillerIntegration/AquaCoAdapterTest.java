@@ -59,6 +59,7 @@ public class AquaCoAdapterTest {
   private void startFakeAquaCo(int status, String body) throws IOException {
     startFakeAquaCo(status, body, 0, new AtomicReference<>(), new AtomicReference<>());
   }
+
   private void startFakeInquiry(int status, String body) throws IOException {
     server = HttpServer.create(new InetSocketAddress(0), 0);
     server.createContext(
@@ -71,6 +72,7 @@ public class AquaCoAdapterTest {
         });
     server.start();
   }
+
   private AquaCoAdapter adapter() {
     return new AquaCoAdapter("http://localhost:" + server.getAddress().getPort());
   }
@@ -113,6 +115,7 @@ public class AquaCoAdapterTest {
 
     assertEquals(Status.COMPLETED, adapter().submit(newPayment()).getStatus());
   }
+
   // US-8: a valid reference shows the bill amount
   @Test
   void aValidReferenceReturnsTheBillAmount() throws IOException {
@@ -130,6 +133,7 @@ public class AquaCoAdapterTest {
 
     assertThrows(IllegalStateException.class, () -> adapter().inquire("WRONG"));
   }
+
   @Test
   void thePaymentIsSentAsXml() throws IOException {
     AtomicReference<String> received = new AtomicReference<>();

@@ -32,19 +32,22 @@ public class PaymentService {
       case COMPLETED -> {
         // TODO: capture the wallet hold.
         payment.complete();
-        publish(new PaymentCompletedEvent(
-            String.valueOf(payment.getId()), recipient,
-            "Your payment has been completed successfully.", channel));
+        publish(
+            new PaymentCompletedEvent(
+                String.valueOf(payment.getId()),
+                recipient,
+                "Your payment has been completed successfully.",
+                channel));
       }
       case FAILED -> {
         // TODO: release the wallet hold, then payment.refund().
         payment.fail();
-        publish(new PaymentFailedEvent(
-            String.valueOf(payment.getId()), recipient,
-            "Your payment has failed.", channel));
+        publish(
+            new PaymentFailedEvent(
+                String.valueOf(payment.getId()), recipient, "Your payment has failed.", channel));
       }
       case UNKNOWN -> payment.markUnknown();
-      case PENDING -> { } // stays in SentToBiller until the biller's callback
+      case PENDING -> {} // stays in SentToBiller until the biller's callback
     }
   }
 

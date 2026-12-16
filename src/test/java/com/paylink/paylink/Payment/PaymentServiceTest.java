@@ -40,11 +40,22 @@ class PaymentServiceTest {
   // A payment whose service belongs to a biller that uses the given adapter.
   private BillPayment newPayment(BillerAdapter billerAdapter) {
     Service service =
-        new Service(1L, "Electricity", new BigDecimal("5"), new BigDecimal("10000"),
-            List.of("meterNumber"), true);
+        new Service(
+            1L,
+            "Electricity",
+            new BigDecimal("5"),
+            new BigDecimal("10000"),
+            List.of("meterNumber"),
+            true);
     new Biller(1L, "Biller", "ELECTRICITY", true, List.of(service), billerAdapter);
-    return new BillPayment(1L, new BigDecimal("350.00"), new BigDecimal("2.50"),
-        mock(User.class), mock(Wallet.class), "METER-1", service);
+    return new BillPayment(
+        1L,
+        new BigDecimal("350.00"),
+        new BigDecimal("2.50"),
+        mock(User.class),
+        mock(Wallet.class),
+        "METER-1",
+        service);
   }
 
   private void process(BillPayment payment) {
@@ -57,7 +68,8 @@ class PaymentServiceTest {
     return captor.getValue();
   }
 
-  // Requirement: US-9 (FR-9 - Pay a bill: on confirmation, the payment is Completed) & US-29 (FR-22 - Notifications on completion)
+  // Requirement: US-9 (FR-9 - Pay a bill: on confirmation, the payment is Completed) & US-29 (FR-22
+  // - Notifications on completion)
   @Test
   void aConfirmedPaymentIsCompletedAndTheCustomerIsNotified() {
     BillPayment payment = newPayment(adapter);
@@ -70,12 +82,12 @@ class PaymentServiceTest {
     assertInstanceOf(PaymentCompletedEvent.class, publishedEvent());
   }
 
-  // Requirement: Hard Case 3 (FR-12, FR-22), US-12 (FR-12 - Hold and release funds), US-17 (Biller refusal), & US-29 (FR-22 - Notifications on failure)
+  // Requirement: Hard Case 3 (FR-12, FR-22), US-12 (FR-12 - Hold and release funds), US-17 (Biller
+  // refusal), & US-29 (FR-22 - Notifications on failure)
   @Test
   void aRefusedPaymentFailsAndTheCustomerIsNotified() {
     BillPayment payment = newPayment(adapter);
-    when(adapter.submit(any(Payment.class)))
-        .thenReturn(new SubmissionResult(Status.FAILED, null));
+    when(adapter.submit(any(Payment.class))).thenReturn(new SubmissionResult(Status.FAILED, null));
 
     process(payment);
 
@@ -83,12 +95,12 @@ class PaymentServiceTest {
     assertInstanceOf(PaymentFailedEvent.class, publishedEvent());
   }
 
-  // Requirement: Hard Case 2 (FR-13 - ElectroCo takes 12 s to answer), US-13 (FR-13 - Timeout becomes Unknown, never refunded automatically), & D-8
+  // Requirement: Hard Case 2 (FR-13 - ElectroCo takes 12 s to answer), US-13 (FR-13 - Timeout
+  // becomes Unknown, never refunded automatically), & D-8
   @Test
   void aTimeoutLeavesThePaymentUnknownAndNothingIsRefunded() {
     BillPayment payment = newPayment(adapter);
-    when(adapter.submit(any(Payment.class)))
-        .thenReturn(new SubmissionResult(Status.UNKNOWN, null));
+    when(adapter.submit(any(Payment.class))).thenReturn(new SubmissionResult(Status.UNKNOWN, null));
 
     process(payment);
 
@@ -96,7 +108,8 @@ class PaymentServiceTest {
     verify(eventPublisher, never()).publishEvent(any(Object.class));
   }
 
-  // Requirement: US-15 (FR-14 - Async callbacks: TopUpNet async flow awaiting callback) & US-16 (FR-15 - Multiple biller formats: TopUpNet async)
+  // Requirement: US-15 (FR-14 - Async callbacks: TopUpNet async flow awaiting callback) & US-16
+  // (FR-15 - Multiple biller formats: TopUpNet async)
   @Test
   void anAsyncBillerPaymentWaitsForItsCallback() {
     BillPayment payment = newPayment(adapter);
@@ -109,21 +122,24 @@ class PaymentServiceTest {
     verify(eventPublisher, never()).publishEvent(any(Object.class));
   }
 
-  // Requirement: Section 1 (Failed notifications - payment must still complete) & US-29 (FR-23 - SMS provider down: payment still completes)
+  // Requirement: Section 1 (Failed notifications - payment must still complete) & US-29 (FR-23 -
+  // SMS provider down: payment still completes)
   @Test
   void aFailedNotificationNeverChangesTheCompletedPayment() {
     BillPayment payment = newPayment(adapter);
     when(adapter.submit(any(Payment.class)))
         .thenReturn(new SubmissionResult(Status.COMPLETED, "REF-1"));
     doThrow(new RuntimeException("SMS provider down"))
-        .when(eventPublisher).publishEvent(any(Object.class));
+        .when(eventPublisher)
+        .publishEvent(any(Object.class));
 
     assertDoesNotThrow(() -> process(payment));
 
     assertInstanceOf(CompletedState.class, payment.getCurrentState());
   }
 
-  // Requirement: US-16 (FR-15 - Multiple biller formats), US-18 (Biller outage isolation), & US-19 / Hard Case 8 (NFR-4 - Modifiability)
+  // Requirement: US-16 (FR-15 - Multiple biller formats), US-18 (Biller outage isolation), & US-19
+  // / Hard Case 8 (NFR-4 - Modifiability)
   @Test
   void aPaymentIsSubmittedToItsOwnBillersAdapterOnly() {
     AquaCoAdapter otherAdapter = mock(AquaCoAdapter.class);

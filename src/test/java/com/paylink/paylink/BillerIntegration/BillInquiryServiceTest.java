@@ -17,8 +17,13 @@ class BillInquiryServiceTest {
   private final BillInquiryService inquiryService = new BillInquiryService();
 
   private Service newService(boolean active) {
-    return new Service(1L, "Electricity", new BigDecimal("5"), new BigDecimal("10000"),
-        List.of("meterNumber"), active);
+    return new Service(
+        1L,
+        "Electricity",
+        new BigDecimal("5"),
+        new BigDecimal("10000"),
+        List.of("meterNumber"),
+        active);
   }
 
   private Biller newBiller(boolean active, Service service) {
@@ -43,8 +48,8 @@ class BillInquiryServiceTest {
     Service service = newService(true);
     Biller biller = newBiller(false, service);
 
-    assertThrows(IllegalStateException.class,
-        () -> inquiryService.inquireBill(biller, service, "METER-1"));
+    assertThrows(
+        IllegalStateException.class, () -> inquiryService.inquireBill(biller, service, "METER-1"));
   }
 
   // US-6: a disabled service cannot be used
@@ -53,8 +58,8 @@ class BillInquiryServiceTest {
     Service service = newService(false);
     Biller biller = newBiller(true, service);
 
-    assertThrows(IllegalStateException.class,
-        () -> inquiryService.inquireBill(biller, service, "METER-1"));
+    assertThrows(
+        IllegalStateException.class, () -> inquiryService.inquireBill(biller, service, "METER-1"));
   }
 
   // US-8: an empty reference gives a clear error
@@ -63,7 +68,7 @@ class BillInquiryServiceTest {
     Service service = newService(true);
     Biller biller = newBiller(true, service);
 
-    assertThrows(IllegalArgumentException.class,
-        () -> inquiryService.inquireBill(biller, service, "   "));
+    assertThrows(
+        IllegalArgumentException.class, () -> inquiryService.inquireBill(biller, service, "   "));
   }
 }

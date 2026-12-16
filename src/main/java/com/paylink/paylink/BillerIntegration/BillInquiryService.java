@@ -6,7 +6,8 @@ import java.math.BigDecimal;
 @org.springframework.stereotype.Service
 public class BillInquiryService {
 
-  public BigDecimal inquireBill(Biller biller, com.paylink.paylink.BillerCatalog.Service service, String reference) {
+  public BigDecimal inquireBill(
+      Biller biller, com.paylink.paylink.BillerCatalog.Service service, String reference) {
     if (biller == null || !biller.isActive()) {
       throw new IllegalStateException("Biller is inactive or missing");
     }

@@ -25,7 +25,7 @@ public class ElectroCoAdapter extends BillerAdapter
     return "ELECTROCO";
   }
 
- @Override
+  @Override
   public BigDecimal inquire(String reference) {
     HttpRequest request =
         HttpRequest.newBuilder()
@@ -39,7 +39,10 @@ public class ElectroCoAdapter extends BillerAdapter
       HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
       if (response.statusCode() != 200) {
         throw new IllegalStateException(
-            "ElectroCo inquiry failed for reference " + reference + " with status " + response.statusCode());
+            "ElectroCo inquiry failed for reference "
+                + reference
+                + " with status "
+                + response.statusCode());
       }
       return parseAmountFromResponse(response.body());
     } catch (IOException | InterruptedException e) {
@@ -59,7 +62,8 @@ public class ElectroCoAdapter extends BillerAdapter
     int idx = trimmed.indexOf("\"amount\"");
     if (idx >= 0) {
       int colon = trimmed.indexOf(':', idx);
-      String afterColon = trimmed.substring(colon + 1).replaceAll("[^0-9.]", " ").trim().split("\\s+")[0];
+      String afterColon =
+          trimmed.substring(colon + 1).replaceAll("[^0-9.]", " ").trim().split("\\s+")[0];
       return new BigDecimal(afterColon);
     }
     return new BigDecimal(trimmed);

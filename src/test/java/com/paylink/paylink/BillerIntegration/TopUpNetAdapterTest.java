@@ -81,5 +81,4 @@ public class TopUpNetAdapterTest {
     assertEquals(Status.FAILED, result.getStatus());
     assertNull(result.getReference());
   }
-
 }

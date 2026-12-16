@@ -54,6 +54,7 @@ public class ElectroCoAdapterTest {
   private void startFakeElectroCo(int status, String body) throws IOException {
     startFakeElectroCo(status, body, 0, new AtomicReference<>());
   }
+
   private void startFakeInquiry(int status, String body) throws IOException {
     server = HttpServer.create(new InetSocketAddress(0), 0);
     server.createContext(
@@ -66,6 +67,7 @@ public class ElectroCoAdapterTest {
         });
     server.start();
   }
+
   private ElectroCoAdapter adapter() {
     return new ElectroCoAdapter("http://localhost:" + server.getAddress().getPort());
   }
@@ -108,7 +110,7 @@ public class ElectroCoAdapterTest {
     assertEquals(Status.UNKNOWN, adapter().submit(newPayment()).getStatus());
   }
 
-    // US-8: a valid meter number shows the bill amount
+  // US-8: a valid meter number shows the bill amount
   @Test
   void aValidReferenceReturnsTheBillAmount() throws IOException {
     startFakeInquiry(200, "{\"amount\":350.00}");

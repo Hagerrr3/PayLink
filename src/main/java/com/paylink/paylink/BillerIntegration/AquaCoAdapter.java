@@ -39,7 +39,10 @@ public class AquaCoAdapter extends BillerAdapter
       HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
       if (response.statusCode() != 200) {
         throw new IllegalStateException(
-            "AquaCo inquiry failed for reference " + reference + " with status " + response.statusCode());
+            "AquaCo inquiry failed for reference "
+                + reference
+                + " with status "
+                + response.statusCode());
       }
       return parseAmountFromXml(response.body());
     } catch (IOException | InterruptedException e) {
