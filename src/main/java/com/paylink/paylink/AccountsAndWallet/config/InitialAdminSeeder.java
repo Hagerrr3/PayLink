@@ -10,26 +10,27 @@ import org.springframework.stereotype.Component;
 @Component
 public class InitialAdminSeeder implements ApplicationRunner {
 
-    private final StaffService staffService;
-    private final String fullName;
-    private final String email;
-    private final String password;
+  private final StaffService staffService;
+  private final String fullName;
+  private final String email;
+  private final String password;
 
-    public InitialAdminSeeder(StaffService staffService,
-                              @Value("${paylink.accounts.initial-admin.full-name:}") String fullName,
-                              @Value("${paylink.accounts.initial-admin.email:}") String email,
-                              @Value("${paylink.accounts.initial-admin.password:}") String password) {
-        this.staffService = staffService;
-        this.fullName = fullName;
-        this.email = email;
-        this.password = password;
-    }
+  public InitialAdminSeeder(
+      StaffService staffService,
+      @Value("${paylink.accounts.initial-admin.full-name:}") String fullName,
+      @Value("${paylink.accounts.initial-admin.email:}") String email,
+      @Value("${paylink.accounts.initial-admin.password:}") String password) {
+    this.staffService = staffService;
+    this.fullName = fullName;
+    this.email = email;
+    this.password = password;
+  }
 
-    @Override
-    public void run(ApplicationArguments args) {
-        if (fullName.isBlank() || email.isBlank() || password.isBlank()) {
-            return;
-        }
-        staffService.ensureInitialAdmin(fullName, email, password);
+  @Override
+  public void run(ApplicationArguments args) {
+    if (fullName.isBlank() || email.isBlank() || password.isBlank()) {
+      return;
     }
+    staffService.ensureInitialAdmin(fullName, email, password);
+  }
 }

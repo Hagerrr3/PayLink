@@ -11,55 +11,107 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 /**
- * ERD entity "AuditLog": who (staffId), when (createdAt), what (action, entity) and why (details).
- * staffId is a plain column rather than a JPA relation so the audit package does not depend on the accounts package.
+ * ERD entity "AuditLog": who (actorType + actorId), when (createdAt), what (action, entity) and why
+ * (reason). actorId is a plain column with no foreign key because it points to customers, agents or
+ * staff_users depending on actorType; it is null only for SYSTEM actions.
  */
 @Entity
 @Table(name = "audit_logs")
 public class AuditLog {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "audit_id")
-    private Long id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  @Column(name = "audit_id")
+  private Long id;
 
-    @Column(name = "staff_id", nullable = false)
-    private Long staffId;
+  @Enumerated(EnumType.STRING)
+  @Column(name = "actor_type", nullable = false)
+  private AuditActorType actorType;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "action", nullable = false)
-    private AuditAction action;
+  @Column(name = "actor_id")
+  private Long actorId;
 
-    @Column(name = "entity_type", nullable = false)
-    private String entityType;
+  @Enumerated(EnumType.STRING)
+  @Column(name = "action", nullable = false)
+  private AuditAction action;
 
-    @Column(name = "entity_id")
-    private Long entityId;
+  @Column(name = "entity_type", nullable = false)
+  private String entityType;
 
-    @Column(name = "details", length = 1000)
-    private String details;
+  @Column(name = "entity_id")
+  private Long entityId;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+  @Column(name = "reason", length = 1000)
+  private String reason;
 
-    protected AuditLog() {
-        // required by JPA
+  @Column(name = "details", columnDefinition = "text")
+  private String details;
+
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private LocalDateTime createdAt;
+
+  protected AuditLog() {
+    // required by JPA
+  }
+
+  public AuditLog(
+      AuditActorType actorType,
+      Long actorId,
+      AuditAction action,
+      String entityType,
+      Long entityId,
+      String reason,
+      String details) {
+    if (actorType == null || action == null || entityType == null) {
+      throw new IllegalArgumentException("actorType, action and entityType are required");
     }
-
-    public AuditLog(Long staffId, AuditAction action, String entityType, Long entityId, String details) {
-        this.staffId = staffId;
-        this.action = action;
-        this.entityType = entityType;
-        this.entityId = entityId;
-        this.details = details;
-        this.createdAt = LocalDateTime.now();
+    // Mirrors the database CHECK so a mistake fails here with a clear message.
+    if (actorType != AuditActorType.SYSTEM && actorId == null) {
+      throw new IllegalArgumentException("actorId is required unless the actor is SYSTEM");
     }
+    this.actorType = actorType;
+    this.actorId = actorId;
+    this.action = action;
+    this.entityType = entityType;
+    this.entityId = entityId;
+    this.reason = reason;
+    this.details = details;
+    this.createdAt = LocalDateTime.now();
+  }
 
-    public Long getId() { return id; }
-    public Long getStaffId() { return staffId; }
-    public AuditAction getAction() { return action; }
-    public String getEntityType() { return entityType; }
-    public Long getEntityId() { return entityId; }
-    public String getDetails() { return details; }
-    public LocalDateTime getCreatedAt() { return createdAt; }
+  public Long getId() {
+    return id;
+  }
+
+  public AuditActorType getActorType() {
+    return actorType;
+  }
+
+  public Long getActorId() {
+    return actorId;
+  }
+
+  public AuditAction getAction() {
+    return action;
+  }
+
+  public String getEntityType() {
+    return entityType;
+  }
+
+  public Long getEntityId() {
+    return entityId;
+  }
+
+  public String getReason() {
+    return reason;
+  }
+
+  public String getDetails() {
+    return details;
+  }
+
+  public LocalDateTime getCreatedAt() {
+    return createdAt;
+  }
 }
