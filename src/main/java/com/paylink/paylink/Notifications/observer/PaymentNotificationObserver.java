@@ -3,10 +3,11 @@ package com.paylink.paylink.Notifications.observer;
 import com.paylink.paylink.Notifications.events.PaymentCompletedEvent;
 import com.paylink.paylink.Notifications.events.PaymentFailedEvent;
 import com.paylink.paylink.Notifications.service.NotificationService;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-// @Component
+@Component
 public class PaymentNotificationObserver {
 
   private final NotificationService notificationService;

@@ -7,9 +7,10 @@ import com.paylink.paylink.Notifications.model.NotificationChannel;
 import com.paylink.paylink.Notifications.provider.ProviderSelector;
 import com.paylink.paylink.Notifications.repository.NotificationRepository;
 import java.util.UUID;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// @Service
+@Service
 public class NotificationService {
 
   private final NotificationRepository repository;
