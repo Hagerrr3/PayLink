@@ -73,8 +73,7 @@ class PaymentServiceTest {
   @Test
   void aConfirmedPaymentIsCompletedAndTheCustomerIsNotified() {
     BillPayment payment = newPayment(adapter);
-    when(adapter.submit(any(Payment.class)))
-        .thenReturn(new SubmissionResult(Status.COMPLETED, "REF-1"));
+    when(adapter.submit(any(), any())).thenReturn(new SubmissionResult(Status.COMPLETED, "REF-1"));
 
     process(payment);
 
@@ -87,7 +86,7 @@ class PaymentServiceTest {
   @Test
   void aRefusedPaymentFailsAndTheCustomerIsNotified() {
     BillPayment payment = newPayment(adapter);
-    when(adapter.submit(any(Payment.class))).thenReturn(new SubmissionResult(Status.FAILED, null));
+    when(adapter.submit(any(), any())).thenReturn(new SubmissionResult(Status.FAILED, null));
 
     process(payment);
 
@@ -100,7 +99,7 @@ class PaymentServiceTest {
   @Test
   void aTimeoutLeavesThePaymentUnknownAndNothingIsRefunded() {
     BillPayment payment = newPayment(adapter);
-    when(adapter.submit(any(Payment.class))).thenReturn(new SubmissionResult(Status.UNKNOWN, null));
+    when(adapter.submit(any(), any())).thenReturn(new SubmissionResult(Status.UNKNOWN, null));
 
     process(payment);
 
@@ -113,8 +112,7 @@ class PaymentServiceTest {
   @Test
   void anAsyncBillerPaymentWaitsForItsCallback() {
     BillPayment payment = newPayment(adapter);
-    when(adapter.submit(any(Payment.class)))
-        .thenReturn(new SubmissionResult(Status.PENDING, "TOPUP-9"));
+    when(adapter.submit(any(), any())).thenReturn(new SubmissionResult(Status.PENDING, "TOPUP-9"));
 
     process(payment);
 
@@ -127,8 +125,7 @@ class PaymentServiceTest {
   @Test
   void aFailedNotificationNeverChangesTheCompletedPayment() {
     BillPayment payment = newPayment(adapter);
-    when(adapter.submit(any(Payment.class)))
-        .thenReturn(new SubmissionResult(Status.COMPLETED, "REF-1"));
+    when(adapter.submit(any(), any())).thenReturn(new SubmissionResult(Status.COMPLETED, "REF-1"));
     doThrow(new RuntimeException("SMS provider down"))
         .when(eventPublisher)
         .publishEvent(any(Object.class));
@@ -145,12 +142,11 @@ class PaymentServiceTest {
     AquaCoAdapter otherAdapter = mock(AquaCoAdapter.class);
     BillPayment payment = newPayment(adapter);
     newPayment(otherAdapter);
-    when(adapter.submit(any(Payment.class)))
-        .thenReturn(new SubmissionResult(Status.COMPLETED, "REF-1"));
+    when(adapter.submit(any(), any())).thenReturn(new SubmissionResult(Status.COMPLETED, "REF-1"));
 
     process(payment);
 
-    verify(adapter).submit(payment);
-    verify(otherAdapter, never()).submit(any(Payment.class));
+    verify(adapter).submit(payment.getId(), payment.getAmount());
+    verify(otherAdapter, never()).submit(payment.getId(), payment.getAmount());
   }
 }

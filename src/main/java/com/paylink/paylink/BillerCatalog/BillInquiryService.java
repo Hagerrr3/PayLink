@@ -1,6 +1,7 @@
-package com.paylink.paylink.BillerIntegration;
+package com.paylink.paylink.BillerCatalog;
 
-import com.paylink.paylink.BillerCatalog.Biller;
+import com.paylink.paylink.BillerIntegration.BillInquiryProvider;
+import com.paylink.paylink.BillerIntegration.BillerAdapter;
 import java.math.BigDecimal;
 
 @org.springframework.stereotype.Service
