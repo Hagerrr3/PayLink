@@ -1,4 +1,4 @@
-package com.paylink.paylink.Notifications.observer;
+package com.paylink.paylink.Payment;
 
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
