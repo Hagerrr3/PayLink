@@ -42,7 +42,7 @@ public class Notification {
   private String lastError;
 
   protected Notification() {
-    // Required by JPA.
+    //       Required by JPA.
   }
 
   public Notification(String recipient, String message, NotificationChannel channel) {
