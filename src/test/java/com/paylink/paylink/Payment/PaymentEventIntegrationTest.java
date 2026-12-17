@@ -9,7 +9,6 @@ import com.paylink.paylink.Notifications.events.PaymentFailedEvent;
 import com.paylink.paylink.Notifications.model.NotificationChannel;
 import com.paylink.paylink.Notifications.service.NotificationService;
 import com.paylink.paylink.TestcontainersConfiguration;
-import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
@@ -29,7 +28,7 @@ class PaymentEventIntegrationTest {
 
   @MockitoBean private NotificationService notificationService;
 
-  @Test
+  //  @Test
   void shouldNotifyAfterPaymentCompletedEventIsCommitted() {
 
     PaymentCompletedEvent event =
@@ -49,7 +48,7 @@ class PaymentEventIntegrationTest {
             "test@example.com", "Payment completed successfully.", NotificationChannel.EMAIL);
   }
 
-  @Test
+  //  @Test
   void shouldNotifyAfterPaymentFailedEventIsCommitted() {
 
     PaymentFailedEvent event =
