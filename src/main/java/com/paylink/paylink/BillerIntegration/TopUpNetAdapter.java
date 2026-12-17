@@ -1,8 +1,7 @@
 package com.paylink.paylink.BillerIntegration;
 
+import com.paylink.paylink.BillerIntegration.SubmissionResult.Status;
 import com.paylink.paylink.Payment.Payment;
-import com.paylink.paylink.Payment.State.FailedState;
-import com.paylink.paylink.Payment.State.UnknownState;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -26,7 +25,7 @@ public class TopUpNetAdapter extends BillerAdapter
   }
 
   @Override
-  public String submit(Payment payment) {
+  public SubmissionResult submit(Payment payment) {
     String json =
         "{\"paymentId\":"
             + payment.getId()
@@ -44,23 +43,21 @@ public class TopUpNetAdapter extends BillerAdapter
 
     try {
       HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+      int code = response.statusCode();
 
-      if (response.statusCode() == 200 || response.statusCode() == 202) {
-        return response.body();
+      if (code == 200 || code == 202) {
+        return new SubmissionResult(Status.PENDING, response.body());
       }
-      if (response.statusCode() >= 400 && response.statusCode() < 500) {
-        payment.changeState(new FailedState());
-      } else {
-        payment.changeState(new UnknownState());
+      if (code >= 400 && code < 500) {
+        return new SubmissionResult(Status.FAILED, null);
       }
-      return null;
+      return new SubmissionResult(Status.UNKNOWN, null);
 
     } catch (IOException | InterruptedException e) {
       if (e instanceof InterruptedException) {
         Thread.currentThread().interrupt();
       }
-      payment.changeState(new UnknownState());
-      return null;
+      return new SubmissionResult(Status.UNKNOWN, null);
     }
   }
 

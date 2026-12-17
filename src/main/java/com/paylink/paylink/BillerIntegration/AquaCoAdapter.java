@@ -1,9 +1,7 @@
 package com.paylink.paylink.BillerIntegration;
 
+import com.paylink.paylink.BillerIntegration.SubmissionResult.Status;
 import com.paylink.paylink.Payment.Payment;
-import com.paylink.paylink.Payment.State.CompletedState;
-import com.paylink.paylink.Payment.State.FailedState;
-import com.paylink.paylink.Payment.State.UnknownState;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -29,11 +27,47 @@ public class AquaCoAdapter extends BillerAdapter
 
   @Override
   public BigDecimal inquire(String reference) {
-    throw new UnsupportedOperationException("not implemented yet");
+    HttpRequest request =
+        HttpRequest.newBuilder()
+            .uri(URI.create(baseUrl + "/bills/" + reference))
+            .timeout(Duration.ofSeconds(10))
+            .header("Accept", "application/xml")
+            .GET()
+            .build();
+
+    try {
+      HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() != 200) {
+        throw new IllegalStateException(
+            "AquaCo inquiry failed for reference "
+                + reference
+                + " with status "
+                + response.statusCode());
+      }
+      return parseAmountFromXml(response.body());
+    } catch (IOException | InterruptedException e) {
+      if (e instanceof InterruptedException) {
+        Thread.currentThread().interrupt();
+      }
+      throw new IllegalStateException("AquaCo inquiry error for reference " + reference, e);
+    }
+  }
+
+  private BigDecimal parseAmountFromXml(String body) {
+    if (body == null || body.isBlank()) {
+      throw new IllegalArgumentException("Empty AquaCo inquiry response");
+    }
+    int start = body.indexOf("<amount>");
+    int end = body.indexOf("</amount>");
+    if (start >= 0 && end > start) {
+      String raw = body.substring(start + "<amount>".length(), end).trim();
+      return new BigDecimal(raw);
+    }
+    return new BigDecimal(body.trim());
   }
 
   @Override
-  public String submit(Payment payment) {
+  public SubmissionResult submit(Payment payment) {
     String xml =
         "<payment><paymentId>"
             + payment.getId()
@@ -52,24 +86,21 @@ public class AquaCoAdapter extends BillerAdapter
 
     try {
       HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+      int code = response.statusCode();
 
-      if (response.statusCode() == 200) {
-        payment.changeState(new CompletedState());
-        return response.body();
+      if (code == 200) {
+        return new SubmissionResult(Status.COMPLETED, response.body());
       }
-      if (response.statusCode() >= 400 && response.statusCode() < 500) {
-        payment.changeState(new FailedState());
-      } else {
-        payment.changeState(new UnknownState());
+      if (code >= 400 && code < 500) {
+        return new SubmissionResult(Status.FAILED, null);
       }
-      return null;
+      return new SubmissionResult(Status.UNKNOWN, null);
 
     } catch (IOException | InterruptedException e) {
       if (e instanceof InterruptedException) {
         Thread.currentThread().interrupt();
       }
-      payment.changeState(new UnknownState());
-      return null;
+      return new SubmissionResult(Status.UNKNOWN, null);
     }
   }
 }
