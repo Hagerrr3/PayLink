@@ -3,6 +3,9 @@ package com.paylink.paylink.AccountsAndWallet.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.AccountStatus;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffRole;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffUser;
 import org.junit.jupiter.api.Test;
 
 class StaffUserTest {

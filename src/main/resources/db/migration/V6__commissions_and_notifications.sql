@@ -20,24 +20,21 @@ CREATE TABLE commissions (
 CREATE INDEX idx_commissions_agent ON commissions (agent_id, created_at);
 
 -- channel: SMS, EMAIL, PUSH.
--- event_type is free text on purpose (PAYMENT_COMPLETED, PAYMENT_FAILED, ...):
--- the Notifications module can add event types without a migration.
 CREATE TABLE notifications (
-    notification_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    customer_id     BIGINT      NOT NULL REFERENCES customers (customer_id),
-    payment_id      BIGINT      NOT NULL REFERENCES payments (payment_id),
-    channel         VARCHAR(20) NOT NULL,
-    event_type      VARCHAR(30) NOT NULL,
-    message         TEXT        NOT NULL,
-    status          VARCHAR(20) NOT NULL DEFAULT 'PENDING',
-    retry_count     INT         NOT NULL DEFAULT 0,
-    created_at      TIMESTAMP   NOT NULL DEFAULT (now() AT TIME ZONE 'UTC'),
-    sent_at         TIMESTAMP,
-    CONSTRAINT ck_notifications_channel CHECK (channel IN ('SMS', 'EMAIL', 'PUSH')),
-    CONSTRAINT ck_notifications_status CHECK (status IN ('PENDING', 'SENT', 'UNDELIVERED')),
-    CONSTRAINT ck_notifications_retry CHECK (retry_count >= 0)
+                               CREATE TABLE notifications (
+    id UUID PRIMARY KEY,
+    recipient VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    channel VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    sent_at TIMESTAMP WITH TIME ZONE,
+    last_error TEXT,
+    CONSTRAINT chk_notifications_channel
+        CHECK (channel IN ('EMAIL', 'SMS', 'PUSH')),
+    CONSTRAINT chk_notifications_status
+        CHECK (status IN ('PENDING', 'SENT', 'UNDELIVERED')),
+    CONSTRAINT chk_notifications_attempts
+        CHECK (attempts >= 0)
 );
-
-CREATE INDEX idx_notifications_status ON notifications (status);
-CREATE INDEX idx_notifications_payment ON notifications (payment_id);
-CREATE INDEX idx_notifications_customer ON notifications (customer_id);

@@ -8,18 +8,21 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.paylink.paylink.AccountsAndWallet.audit.AuditAction;
-import com.paylink.paylink.AccountsAndWallet.audit.AuditService;
-import com.paylink.paylink.AccountsAndWallet.domain.AccountStatus;
-import com.paylink.paylink.AccountsAndWallet.domain.Customer;
-import com.paylink.paylink.AccountsAndWallet.domain.StaffRole;
-import com.paylink.paylink.AccountsAndWallet.domain.StaffUser;
-import com.paylink.paylink.AccountsAndWallet.domain.VerificationLevel;
-import com.paylink.paylink.AccountsAndWallet.exception.AccountNotFoundException;
-import com.paylink.paylink.AccountsAndWallet.exception.DuplicateAccountException;
-import com.paylink.paylink.AccountsAndWallet.exception.InsufficientRoleException;
-import com.paylink.paylink.AccountsAndWallet.repository.CustomerRepository;
+import com.paylink.paylink.AccountsAndWallet.Accounts.audit.AuditAction;
+import com.paylink.paylink.AccountsAndWallet.Accounts.audit.AuditService;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.AccountStatus;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffRole;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffUser;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.VerificationLevel;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AccountNotFoundException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.DuplicateAccountException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InsufficientRoleException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.repository.CustomerRepository;
 import java.util.Optional;
+
+import com.paylink.paylink.AccountsAndWallet.Accounts.service.CustomerService;
+import com.paylink.paylink.AccountsAndWallet.Accounts.service.StaffAccessGuard;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -33,9 +36,11 @@ class CustomerServiceTest {
 
   @Mock CustomerRepository customerRepository;
   @Mock PasswordEncoder passwordEncoder;
-  @Mock StaffAccessGuard guard;
+  @Mock
+  StaffAccessGuard guard;
   @Mock AuditService auditService;
-  @InjectMocks CustomerService service;
+  @InjectMocks
+  CustomerService service;
 
   private Customer existingCustomer() {
     Customer customer = new Customer("Sara Ali", "01012345678", "sara@example.com", "HASH");

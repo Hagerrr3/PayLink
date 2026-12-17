@@ -7,10 +7,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.paylink.paylink.AccountsAndWallet.domain.StaffRole;
-import com.paylink.paylink.AccountsAndWallet.domain.StaffUser;
-import com.paylink.paylink.AccountsAndWallet.exception.InsufficientRoleException;
-import com.paylink.paylink.AccountsAndWallet.service.StaffService;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffRole;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffUser;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InsufficientRoleException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.service.StaffService;
+import com.paylink.paylink.AccountsAndWallet.Accounts.web.StaffController;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;

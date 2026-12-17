@@ -8,17 +8,20 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.paylink.paylink.AccountsAndWallet.audit.AuditAction;
-import com.paylink.paylink.AccountsAndWallet.audit.AuditService;
-import com.paylink.paylink.AccountsAndWallet.domain.AccountStatus;
-import com.paylink.paylink.AccountsAndWallet.domain.Agent;
-import com.paylink.paylink.AccountsAndWallet.domain.StaffRole;
-import com.paylink.paylink.AccountsAndWallet.domain.StaffUser;
-import com.paylink.paylink.AccountsAndWallet.exception.AccountNotFoundException;
-import com.paylink.paylink.AccountsAndWallet.exception.DuplicateAccountException;
-import com.paylink.paylink.AccountsAndWallet.exception.InsufficientRoleException;
-import com.paylink.paylink.AccountsAndWallet.repository.AgentRepository;
+import com.paylink.paylink.AccountsAndWallet.Accounts.audit.AuditAction;
+import com.paylink.paylink.AccountsAndWallet.Accounts.audit.AuditService;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.AccountStatus;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Agent;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffRole;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffUser;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AccountNotFoundException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.DuplicateAccountException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InsufficientRoleException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.repository.AgentRepository;
 import java.util.Optional;
+
+import com.paylink.paylink.AccountsAndWallet.Accounts.service.AgentService;
+import com.paylink.paylink.AccountsAndWallet.Accounts.service.StaffAccessGuard;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -32,9 +35,11 @@ class AgentServiceTest {
 
   @Mock AgentRepository agentRepository;
   @Mock PasswordEncoder passwordEncoder;
-  @Mock StaffAccessGuard guard;
+  @Mock
+  StaffAccessGuard guard;
   @Mock AuditService auditService;
-  @InjectMocks AgentService service;
+  @InjectMocks
+  AgentService service;
 
   private StaffUser staff(Long id, StaffRole role) {
     StaffUser staff = new StaffUser("Staff " + id, "staff" + id + "@paylink.eg", "HASH", role);

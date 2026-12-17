@@ -3,9 +3,10 @@ package com.paylink.paylink.AccountsAndWallet.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import com.paylink.paylink.AccountsAndWallet.domain.AccountStatus;
-import com.paylink.paylink.AccountsAndWallet.domain.Customer;
-import com.paylink.paylink.AccountsAndWallet.domain.VerificationLevel;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.AccountStatus;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.VerificationLevel;
+import com.paylink.paylink.AccountsAndWallet.Accounts.repository.CustomerRepository;
 import com.paylink.paylink.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,7 +20,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 @Import(TestcontainersConfiguration.class)
 class CustomerRepositoryTest {
 
-  @Autowired CustomerRepository repository;
+  @Autowired
+  CustomerRepository repository;
 
   private Customer customer(String phone, String email) {
     return new Customer("Sara Ali", phone, email, "HASH");

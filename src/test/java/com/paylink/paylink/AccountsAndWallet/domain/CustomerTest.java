@@ -3,7 +3,10 @@ package com.paylink.paylink.AccountsAndWallet.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import com.paylink.paylink.AccountsAndWallet.exception.InvalidAccountStateException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.AccountStatus;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.VerificationLevel;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InvalidAccountStateException;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 

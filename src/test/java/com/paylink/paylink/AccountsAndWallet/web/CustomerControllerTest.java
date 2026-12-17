@@ -10,11 +10,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.paylink.paylink.AccountsAndWallet.domain.Customer;
-import com.paylink.paylink.AccountsAndWallet.exception.AccountNotFoundException;
-import com.paylink.paylink.AccountsAndWallet.exception.DuplicateAccountException;
-import com.paylink.paylink.AccountsAndWallet.exception.InsufficientRoleException;
-import com.paylink.paylink.AccountsAndWallet.service.CustomerService;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AccountNotFoundException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.DuplicateAccountException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InsufficientRoleException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.service.CustomerService;
+import com.paylink.paylink.AccountsAndWallet.Accounts.web.CustomerController;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;

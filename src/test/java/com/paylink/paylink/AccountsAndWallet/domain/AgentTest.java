@@ -3,7 +3,9 @@ package com.paylink.paylink.AccountsAndWallet.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import com.paylink.paylink.AccountsAndWallet.exception.InvalidAccountStateException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.AccountStatus;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Agent;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InvalidAccountStateException;
 import org.junit.jupiter.api.Test;
 
 class AgentTest {

@@ -8,15 +8,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.paylink.paylink.AccountsAndWallet.audit.AuditAction;
-import com.paylink.paylink.AccountsAndWallet.audit.AuditService;
-import com.paylink.paylink.AccountsAndWallet.domain.StaffRole;
-import com.paylink.paylink.AccountsAndWallet.domain.StaffUser;
-import com.paylink.paylink.AccountsAndWallet.exception.AccountNotFoundException;
-import com.paylink.paylink.AccountsAndWallet.exception.DuplicateAccountException;
-import com.paylink.paylink.AccountsAndWallet.exception.InsufficientRoleException;
-import com.paylink.paylink.AccountsAndWallet.repository.StaffUserRepository;
+import com.paylink.paylink.AccountsAndWallet.Accounts.audit.AuditAction;
+import com.paylink.paylink.AccountsAndWallet.Accounts.audit.AuditService;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffRole;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffUser;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AccountNotFoundException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.DuplicateAccountException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InsufficientRoleException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.repository.StaffUserRepository;
 import java.util.Optional;
+
+import com.paylink.paylink.AccountsAndWallet.Accounts.service.StaffAccessGuard;
+import com.paylink.paylink.AccountsAndWallet.Accounts.service.StaffService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -30,9 +33,11 @@ class StaffServiceTest {
 
   @Mock StaffUserRepository staffRepository;
   @Mock PasswordEncoder passwordEncoder;
-  @Mock StaffAccessGuard guard;
+  @Mock
+  StaffAccessGuard guard;
   @Mock AuditService auditService;
-  @InjectMocks StaffService service;
+  @InjectMocks
+  StaffService service;
 
   private void adminActs() {
     StaffUser admin = new StaffUser("Mona", "mona@paylink.eg", "HASH", StaffRole.ADMIN);
