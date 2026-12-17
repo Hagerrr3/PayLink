@@ -18,10 +18,9 @@ import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AccountNotFoundE
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.DuplicateAccountException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InsufficientRoleException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.repository.AgentRepository;
-import java.util.Optional;
-
 import com.paylink.paylink.AccountsAndWallet.Accounts.service.AgentService;
 import com.paylink.paylink.AccountsAndWallet.Accounts.service.StaffAccessGuard;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -35,11 +34,9 @@ class AgentServiceTest {
 
   @Mock AgentRepository agentRepository;
   @Mock PasswordEncoder passwordEncoder;
-  @Mock
-  StaffAccessGuard guard;
+  @Mock StaffAccessGuard guard;
   @Mock AuditService auditService;
-  @InjectMocks
-  AgentService service;
+  @InjectMocks AgentService service;
 
   private StaffUser staff(Long id, StaffRole role) {
     StaffUser staff = new StaffUser("Staff " + id, "staff" + id + "@paylink.eg", "HASH", role);

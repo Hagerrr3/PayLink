@@ -20,8 +20,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 @Import(TestcontainersConfiguration.class)
 class CustomerRepositoryTest {
 
-  @Autowired
-  CustomerRepository repository;
+  @Autowired CustomerRepository repository;
 
   private Customer customer(String phone, String email) {
     return new Customer("Sara Ali", phone, email, "HASH");

@@ -8,9 +8,8 @@ import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffRole;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffUser;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InsufficientRoleException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.repository.StaffUserRepository;
-import java.util.Optional;
-
 import com.paylink.paylink.AccountsAndWallet.Accounts.service.StaffAccessGuard;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -21,8 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class StaffAccessGuardTest {
 
   @Mock StaffUserRepository staffRepository;
-  @InjectMocks
-  StaffAccessGuard guard;
+  @InjectMocks StaffAccessGuard guard;
 
   @Test
   void returnsStaffWhenRoleMatches() {

@@ -21,7 +21,6 @@ CREATE INDEX idx_commissions_agent ON commissions (agent_id, created_at);
 
 -- channel: SMS, EMAIL, PUSH.
 CREATE TABLE notifications (
-                               CREATE TABLE notifications (
     id UUID PRIMARY KEY,
     recipient VARCHAR(255) NOT NULL,
     message TEXT NOT NULL,

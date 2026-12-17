@@ -16,10 +16,9 @@ import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AccountNotFoundE
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.DuplicateAccountException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InsufficientRoleException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.repository.StaffUserRepository;
-import java.util.Optional;
-
 import com.paylink.paylink.AccountsAndWallet.Accounts.service.StaffAccessGuard;
 import com.paylink.paylink.AccountsAndWallet.Accounts.service.StaffService;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -33,11 +32,9 @@ class StaffServiceTest {
 
   @Mock StaffUserRepository staffRepository;
   @Mock PasswordEncoder passwordEncoder;
-  @Mock
-  StaffAccessGuard guard;
+  @Mock StaffAccessGuard guard;
   @Mock AuditService auditService;
-  @InjectMocks
-  StaffService service;
+  @InjectMocks StaffService service;
 
   private void adminActs() {
     StaffUser admin = new StaffUser("Mona", "mona@paylink.eg", "HASH", StaffRole.ADMIN);

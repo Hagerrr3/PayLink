@@ -19,10 +19,9 @@ import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AccountNotFoundE
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.DuplicateAccountException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InsufficientRoleException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.repository.CustomerRepository;
-import java.util.Optional;
-
 import com.paylink.paylink.AccountsAndWallet.Accounts.service.CustomerService;
 import com.paylink.paylink.AccountsAndWallet.Accounts.service.StaffAccessGuard;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -36,11 +35,9 @@ class CustomerServiceTest {
 
   @Mock CustomerRepository customerRepository;
   @Mock PasswordEncoder passwordEncoder;
-  @Mock
-  StaffAccessGuard guard;
+  @Mock StaffAccessGuard guard;
   @Mock AuditService auditService;
-  @InjectMocks
-  CustomerService service;
+  @InjectMocks CustomerService service;
 
   private Customer existingCustomer() {
     Customer customer = new Customer("Sara Ali", "01012345678", "sara@example.com", "HASH");
