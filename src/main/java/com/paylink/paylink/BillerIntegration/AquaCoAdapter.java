@@ -1,7 +1,6 @@
 package com.paylink.paylink.BillerIntegration;
 
 import com.paylink.paylink.BillerIntegration.SubmissionResult.Status;
-import com.paylink.paylink.Payment.Payment;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -67,13 +66,13 @@ public class AquaCoAdapter extends BillerAdapter
   }
 
   @Override
-  public SubmissionResult submit(Payment payment) {
+  public SubmissionResult submit(Long paymentId, BigDecimal amount) {
     String xml =
         "<payment><paymentId>"
-            + payment.getId()
+            + paymentId
             + "</paymentId>"
             + "<amount>"
-            + payment.getAmount().toPlainString()
+            + amount.toPlainString()
             + "</amount></payment>";
 
     HttpRequest request =

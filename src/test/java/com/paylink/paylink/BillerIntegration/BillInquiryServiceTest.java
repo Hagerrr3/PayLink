@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.paylink.paylink.BillerCatalog.BillInquiryService;
 import com.paylink.paylink.BillerCatalog.Biller;
 import com.paylink.paylink.BillerCatalog.Service;
 import java.math.BigDecimal;

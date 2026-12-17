@@ -64,7 +64,7 @@ public class PaymentService {
 
   private SubmissionResult submitToBiller(PaymentSubmissionProvider provider, Payment payment) {
     try {
-      SubmissionResult result = provider.submit(payment);
+      SubmissionResult result = provider.submit(payment.getId(), payment.getAmount());
       if (result == null) {
         return new SubmissionResult(Status.UNKNOWN, null);
       }

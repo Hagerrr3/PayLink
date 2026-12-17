@@ -4,13 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
 
-import com.paylink.paylink.AccountsAndWallet.User;
-import com.paylink.paylink.AccountsAndWallet.Wallet;
-import com.paylink.paylink.BillerCatalog.Service;
 import com.paylink.paylink.BillerIntegration.SubmissionResult.Status;
-import com.paylink.paylink.Payment.BillPayment;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -85,17 +80,6 @@ public class ElectroCoAdapterTest {
     return new ElectroCoAdapter("http://localhost:" + server.getAddress().getPort(), SECRET);
   }
 
-  private BillPayment newPayment() {
-    return new BillPayment(
-        1L,
-        new BigDecimal("350.00"),
-        new BigDecimal("2.50"),
-        mock(User.class),
-        mock(Wallet.class),
-        "METER-1",
-        mock(Service.class));
-  }
-
   private String hmac(String text) throws GeneralSecurityException {
     Mac mac = Mac.getInstance("HmacSHA256");
     mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
@@ -107,7 +91,7 @@ public class ElectroCoAdapterTest {
   void anAcceptedPaymentIsCompletedWithTheBillersReference() throws IOException {
     startFakeElectroCo(200, "REF-123");
 
-    SubmissionResult result = adapter().submit(newPayment());
+    SubmissionResult result = adapter().submit(1L, new BigDecimal("350.00"));
 
     assertEquals(Status.COMPLETED, result.getStatus());
     assertEquals("REF-123", result.getReference());
@@ -118,7 +102,7 @@ public class ElectroCoAdapterTest {
   void aRefusedPaymentFails() throws IOException {
     startFakeElectroCo(400, "refused");
 
-    SubmissionResult result = adapter().submit(newPayment());
+    SubmissionResult result = adapter().submit(1L, new BigDecimal("350.00"));
 
     assertEquals(Status.FAILED, result.getStatus());
     assertNull(result.getReference());
@@ -129,7 +113,7 @@ public class ElectroCoAdapterTest {
   void aBillerThatAnswersAfterTwelveSecondsIsUnknown() throws IOException {
     startFakeElectroCo(200, "REF-123", 12_000, new AtomicReference<>(), new AtomicReference<>());
 
-    assertEquals(Status.UNKNOWN, adapter().submit(newPayment()).getStatus());
+    assertEquals(Status.UNKNOWN, adapter().submit(1L, new BigDecimal("350.00")).getStatus());
   }
 
   @Test
@@ -138,7 +122,7 @@ public class ElectroCoAdapterTest {
     ElectroCoAdapter adapter = adapter();
     server.stop(0);
 
-    assertEquals(Status.UNKNOWN, adapter.submit(newPayment()).getStatus());
+    assertEquals(Status.UNKNOWN, adapter.submit(1L, new BigDecimal("350.00")).getStatus());
   }
 
   // Requirement: US-8 (FR-8) a valid meter number shows the bill amount
@@ -165,7 +149,7 @@ public class ElectroCoAdapterTest {
     AtomicReference<String> received = new AtomicReference<>();
     startFakeElectroCo(200, "REF-123", 0, received, new AtomicReference<>());
 
-    adapter().submit(newPayment());
+    adapter().submit(1L, new BigDecimal("350.00"));
 
     assertTrue(received.get().contains("\"transactionRef\":1"));
     assertTrue(received.get().contains("\"amountPiasters\":35000"));
@@ -178,7 +162,7 @@ public class ElectroCoAdapterTest {
     AtomicReference<String> signature = new AtomicReference<>();
     startFakeElectroCo(200, "REF-123", 0, received, signature);
 
-    adapter().submit(newPayment());
+    adapter().submit(1L, new BigDecimal("350.00"));
 
     assertEquals(hmac(received.get()), signature.get());
   }

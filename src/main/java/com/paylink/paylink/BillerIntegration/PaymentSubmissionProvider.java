@@ -1,7 +1,7 @@
 package com.paylink.paylink.BillerIntegration;
 
-import com.paylink.paylink.Payment.Payment;
+import java.math.BigDecimal;
 
 public interface PaymentSubmissionProvider {
-  SubmissionResult submit(Payment payment);
+  SubmissionResult submit(Long paymentId, BigDecimal amount);
 }

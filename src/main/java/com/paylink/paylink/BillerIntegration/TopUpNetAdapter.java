@@ -1,8 +1,8 @@
 package com.paylink.paylink.BillerIntegration;
 
 import com.paylink.paylink.BillerIntegration.SubmissionResult.Status;
-import com.paylink.paylink.Payment.Payment;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -25,13 +25,8 @@ public class TopUpNetAdapter extends BillerAdapter
   }
 
   @Override
-  public SubmissionResult submit(Payment payment) {
-    String json =
-        "{\"paymentId\":"
-            + payment.getId()
-            + ",\"amount\":"
-            + payment.getAmount().toPlainString()
-            + "}";
+  public SubmissionResult submit(Long paymentId, BigDecimal amount) {
+    String json = "{\"paymentId\":" + paymentId + ",\"amount\":" + amount.toPlainString() + "}";
 
     HttpRequest request =
         HttpRequest.newBuilder()

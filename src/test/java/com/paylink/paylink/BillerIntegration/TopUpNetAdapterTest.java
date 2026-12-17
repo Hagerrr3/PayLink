@@ -2,13 +2,8 @@ package com.paylink.paylink.BillerIntegration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.mockito.Mockito.mock;
 
-import com.paylink.paylink.AccountsAndWallet.User;
-import com.paylink.paylink.AccountsAndWallet.Wallet;
-import com.paylink.paylink.BillerCatalog.Service;
 import com.paylink.paylink.BillerIntegration.SubmissionResult.Status;
-import com.paylink.paylink.Payment.BillPayment;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -51,32 +46,24 @@ public class TopUpNetAdapterTest {
     return new TopUpNetAdapter("http://localhost:" + server.getAddress().getPort());
   }
 
-  private BillPayment newPayment() {
-    return new BillPayment(
-        1L,
-        new BigDecimal("50.00"),
-        new BigDecimal("1.00"),
-        mock(User.class),
-        mock(Wallet.class),
-        "01001234567",
-        mock(Service.class));
-  }
-
+  // Requirement: US-15 (FR-14 - Async callbacks: the payment waits for the TopUpNet callback),
+  // US-16 (FR-15 - TopUpNet is asynchronous), Brief section 2.4 (TopUpNet replies "accepted" first)
   @Test
   void anAcceptedTopUpStaysPendingUntilTheCallback() throws IOException {
     startFakeTopUpNet(200, "TOPUP-9");
 
-    SubmissionResult result = adapter().submit(newPayment());
+    SubmissionResult result = adapter().submit(1L, new BigDecimal("50.00"));
 
     assertEquals(Status.PENDING, result.getStatus());
     assertEquals("TOPUP-9", result.getReference());
   }
 
+  // Requirement: US-12 (FR-12 - a biller refusal makes the payment Failed)
   @Test
   void aRefusedTopUpFails() throws IOException {
     startFakeTopUpNet(400, "refused");
 
-    SubmissionResult result = adapter().submit(newPayment());
+    SubmissionResult result = adapter().submit(1L, new BigDecimal("50.00"));
 
     assertEquals(Status.FAILED, result.getStatus());
     assertNull(result.getReference());
