@@ -4,8 +4,8 @@ import static com.paylink.paylink.AccountsAndWallet.Accounts.service.InputRules.
 import static com.paylink.paylink.AccountsAndWallet.Accounts.service.InputRules.requireValidPassword;
 import static com.paylink.paylink.AccountsAndWallet.Accounts.service.InputRules.trim;
 
-import com.paylink.paylink.AccountsAndWallet.Accounts.audit.AuditAction;
-import com.paylink.paylink.AccountsAndWallet.Accounts.audit.AuditService;
+import com.paylink.paylink.AccountsAndWallet.audit.AuditAction;
+import com.paylink.paylink.AccountsAndWallet.audit.AuditService;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Agent;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffRole;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffUser;

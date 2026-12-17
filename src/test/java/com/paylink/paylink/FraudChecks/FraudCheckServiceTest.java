@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
-import com.paylink.paylink.AccountsAndWallet.User;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,13 +13,13 @@ import org.junit.jupiter.api.Test;
 
 public class FraudCheckServiceTest {
 
-  private final User user = mock(User.class);
+  private final Customer customer = mock(Customer.class);
   private final BigDecimal amount = new BigDecimal("100.00");
 
   private AccountBlockChecker blockChecker(boolean allowed, List<String> calls) {
     return new AccountBlockChecker() {
       @Override
-      protected boolean isAllowed(User user, BigDecimal amount) {
+      protected boolean isAllowed(Customer customer, BigDecimal amount) {
         calls.add("block");
         return allowed;
       }
@@ -29,7 +29,7 @@ public class FraudCheckServiceTest {
   private VelocityChecker velocityChecker(boolean allowed, List<String> calls) {
     return new VelocityChecker() {
       @Override
-      protected boolean isAllowed(User user, BigDecimal amount) {
+      protected boolean isAllowed(Customer customer, BigDecimal amount) {
         calls.add("velocity");
         return allowed;
       }
@@ -39,7 +39,7 @@ public class FraudCheckServiceTest {
   private DailyLimitChecker dailyChecker(boolean allowed, List<String> calls) {
     return new DailyLimitChecker() {
       @Override
-      protected boolean isAllowed(User user, BigDecimal amount) {
+      protected boolean isAllowed(Customer customer, BigDecimal amount) {
         calls.add("daily");
         return allowed;
       }
@@ -54,7 +54,7 @@ public class FraudCheckServiceTest {
         new FraudCheckService(
             blockChecker(true, calls), velocityChecker(true, calls), dailyChecker(true, calls));
 
-    assertTrue(service.validate(user, amount));
+    assertTrue(service.validate(customer, amount));
   }
 
   // Requirements: US-26 (FR-21) a blocked account's payment is Rejected
@@ -65,7 +65,7 @@ public class FraudCheckServiceTest {
         new FraudCheckService(
             blockChecker(false, calls), velocityChecker(true, calls), dailyChecker(true, calls));
 
-    assertFalse(service.validate(user, amount));
+    assertFalse(service.validate(customer, amount));
     assertEquals(List.of("block"), calls);
   }
 
@@ -77,7 +77,7 @@ public class FraudCheckServiceTest {
         new FraudCheckService(
             blockChecker(true, calls), velocityChecker(false, calls), dailyChecker(true, calls));
 
-    assertFalse(service.validate(user, amount));
+    assertFalse(service.validate(customer, amount));
     assertEquals(List.of("block", "velocity"), calls);
   }
 
@@ -89,7 +89,7 @@ public class FraudCheckServiceTest {
         new FraudCheckService(
             blockChecker(true, calls), velocityChecker(true, calls), dailyChecker(false, calls));
 
-    assertFalse(service.validate(user, amount));
+    assertFalse(service.validate(customer, amount));
     assertEquals(List.of("block", "velocity", "daily"), calls);
   }
 }

@@ -1,7 +1,7 @@
 package com.paylink.paylink.Payment;
 
-import com.paylink.paylink.AccountsAndWallet.User;
-import com.paylink.paylink.AccountsAndWallet.Wallet;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
+import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Wallet;
 import com.paylink.paylink.BillerCatalog.Service;
 import java.math.BigDecimal;
 
@@ -13,7 +13,7 @@ public class BillPayment extends Payment {
       Long id,
       BigDecimal amount,
       BigDecimal fee,
-      User initiatedBy,
+      Customer initiatedBy,
       Wallet wallet,
       String billReference,
       Service service) {

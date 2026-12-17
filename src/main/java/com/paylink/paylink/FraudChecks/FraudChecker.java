@@ -1,6 +1,6 @@
 package com.paylink.paylink.FraudChecks;
 
-import com.paylink.paylink.AccountsAndWallet.User;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
 import java.math.BigDecimal;
 
 public abstract class FraudChecker {
@@ -12,15 +12,15 @@ public abstract class FraudChecker {
     return next;
   }
 
-  public boolean check(User user, BigDecimal amount) {
-    if (!isAllowed(user, amount)) {
+  public boolean check(Customer customer, BigDecimal amount) {
+    if (!isAllowed(customer, amount)) {
       return false;
     }
     if (next == null) {
       return true;
     }
-    return next.check(user, amount);
+    return next.check(customer, amount);
   }
 
-  protected abstract boolean isAllowed(User user, BigDecimal amount);
+  protected abstract boolean isAllowed(Customer customer, BigDecimal amount);
 }
