@@ -56,7 +56,7 @@ public class Notification {
   }
 
   public void markSent() {
-    this.status = NotificationStatus.PENDING;
+    this.status = NotificationStatus.SENT;
     this.sentAt = Instant.now();
     this.lastError = null;
   }
