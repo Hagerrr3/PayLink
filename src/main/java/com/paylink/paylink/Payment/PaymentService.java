@@ -1,54 +1,356 @@
 package com.paylink.paylink.Payment;
 
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
+import com.paylink.paylink.AccountsAndWallet.Accounts.repository.CustomerRepository; // CHECK path
+import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Wallet;
+import com.paylink.paylink.AccountsAndWallet.Wallet.service.WalletService;
+import com.paylink.paylink.BillerCatalog.BillerCatalogService;
+import com.paylink.paylink.BillerCatalog.Service;
 import com.paylink.paylink.BillerIntegration.BillerAdapter;
+import com.paylink.paylink.BillerIntegration.PaymentStatusProvider;
 import com.paylink.paylink.BillerIntegration.PaymentSubmissionProvider;
 import com.paylink.paylink.BillerIntegration.SubmissionResult;
 import com.paylink.paylink.BillerIntegration.SubmissionResult.Status;
+import com.paylink.paylink.FraudChecks.FraudCheckService;
 import com.paylink.paylink.Notifications.events.PaymentCompletedEvent;
 import com.paylink.paylink.Notifications.events.PaymentFailedEvent;
 import com.paylink.paylink.Notifications.model.NotificationChannel;
+import com.paylink.paylink.Payment.State.CompletedState;
+import com.paylink.paylink.Payment.State.FailedState;
+import com.paylink.paylink.Payment.State.FundsHeldState;
+import com.paylink.paylink.Payment.State.InitiatedState;
+import com.paylink.paylink.Payment.State.RefundedState;
+import com.paylink.paylink.Payment.State.RejectedState;
+import com.paylink.paylink.Payment.State.SubmittedState;
+import com.paylink.paylink.Payment.State.UnknownState;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.NoSuchElementException;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.scheduling.annotation.Scheduled;
 
 @org.springframework.stereotype.Service
 @org.springframework.transaction.annotation.Transactional
 public class PaymentService {
 
-  private final ApplicationEventPublisher eventPublisher;
+  private static final org.slf4j.Logger log =
+      org.slf4j.LoggerFactory.getLogger(PaymentService.class);
 
-  public PaymentService(ApplicationEventPublisher eventPublisher) {
+  // US-13: re-queries happen 1, 5 and 15 minutes after the payment became Unknown.
+  private static final long[] RETRY_GAPS_MINUTES = {1, 4, 10};
+
+  private final ApplicationEventPublisher eventPublisher;
+  private final BillerCatalogService catalog;
+  private final WalletService walletService;
+  private final FraudCheckService fraudCheckService;
+  private final PaymentRepository paymentRepository;
+  private final CustomerRepository customerRepository;
+
+  public PaymentService(
+      ApplicationEventPublisher eventPublisher,
+      BillerCatalogService catalog,
+      WalletService walletService,
+      FraudCheckService fraudCheckService,
+      PaymentRepository paymentRepository,
+      CustomerRepository customerRepository) {
     this.eventPublisher = eventPublisher;
+    this.catalog = catalog;
+    this.walletService = walletService;
+    this.fraudCheckService = fraudCheckService;
+    this.paymentRepository = paymentRepository;
+    this.customerRepository = customerRepository;
   }
 
-  public void processPayment(Payment payment, String recipient, NotificationChannel channel) {
+  // ===================== used by PaymentController =====================
+
+  // US-9, US-10, D-3: the same key returns the original payment, never a second one.
+  public PaymentRecord pay(String idempotencyKey, PaymentController.PayRequest req) {
+    if (req.amount() == null || req.amount().signum() <= 0) {
+      throw new IllegalArgumentException("Amount must be greater than zero");
+    }
+    var existing =
+        paymentRepository.findByCustomerIdAndIdempotencyKey(req.customerId(), idempotencyKey);
+    if (existing.isPresent()) {
+      return existing.get();
+    }
+
+    Customer customer =
+        customerRepository
+            .findById(req.customerId())
+            .orElseThrow(() -> new NoSuchElementException("Customer not found"));
+    Service service = findService(req.serviceId());
+    if (!service.getBiller().getId().equals(req.billerId())) {
+      throw new IllegalArgumentException("Service does not belong to this biller");
+    }
+    Wallet wallet = walletService.getByCustomerId(req.customerId());
+    BigDecimal fee = BigDecimal.ZERO; // TODO: call the FeeCalculator when it is finished
+
+    // The unique (customer_id, idempotency_key) constraint is the backstop if two identical
+    // requests arrive at the same moment.
+    PaymentRecord record =
+        paymentRepository.saveAndFlush(
+            new PaymentRecord(
+                req.customerId(),
+                req.serviceId(),
+                req.billReference(),
+                req.amount(),
+                fee,
+                req.amount().add(fee),
+                idempotencyKey));
+
+    BillPayment payment =
+        new BillPayment(
+            record.getId(), req.amount(), fee, customer, wallet, req.billReference(), service);
+    String reason = processPayment(payment, recipientOf(record), NotificationChannel.SMS);
+    sync(record, payment, reason);
+    return record;
+  }
+
+  // US-3, US-25
+  @org.springframework.transaction.annotation.Transactional(readOnly = true)
+  public PaymentRecord getPayment(Long id) {
+    return paymentRepository
+        .findById(id)
+        .orElseThrow(() -> new NoSuchElementException("Payment " + id + " not found"));
+  }
+
+  // US-15: body like {"paymentId":5,"status":"success"}. Duplicates are ignored.
+  public void handleCallback(String body) {
+    Long paymentId;
+    String status;
+    try {
+      var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
+      paymentId = json.get("paymentId").asLong();
+      status = json.get("status").asText();
+    } catch (com.fasterxml.jackson.core.JsonProcessingException | NullPointerException e) {
+      throw new IllegalArgumentException("Invalid callback body");
+    }
+
+    PaymentRecord record =
+        paymentRepository
+            .findByIdForUpdate(paymentId)
+            .orElseThrow(() -> new NoSuchElementException("Payment " + paymentId + " not found"));
+    if (!"SENT_TO_BILLER".equals(record.getStatus())) {
+      return; // already Completed or Failed: duplicate callback, ignore
+    }
+
+    Payment payment = toPayment(record);
+    String reason = null;
+    if ("success".equalsIgnoreCase(status)) {
+      // TODO: capture the wallet hold.
+      payment.complete();
+      publishCompleted(payment, recipientOf(record), NotificationChannel.SMS);
+    } else if ("failed".equalsIgnoreCase(status)) {
+      // TODO: release the wallet hold.
+      payment.fail();
+      payment.refund();
+      reason = "The biller reported that the payment failed";
+      publishFailed(payment, recipientOf(record), NotificationChannel.SMS);
+    } else {
+      throw new IllegalArgumentException("Unknown callback status");
+    }
+    sync(record, payment, reason);
+  }
+
+  // ===================== Unknown payments (US-13, US-14, D-8) =====================
+
+  @Scheduled(fixedDelay = 30_000)
+  public void requeryUnknownPayments() {
+    List<PaymentRecord> candidates =
+        paymentRepository.findByStatusAndRetryCountLessThan("UNKNOWN", RETRY_GAPS_MINUTES.length);
+    for (PaymentRecord candidate : candidates) {
+      if (candidate.getNextRetryAt() == null
+          || LocalDateTime.now().isBefore(candidate.getNextRetryAt())) {
+        continue;
+      }
+      try {
+        requeryUnknownPayment(candidate.getId());
+      } catch (RuntimeException e) {
+        log.warn("Re-query of payment {} failed: {}", candidate.getId(), e.getMessage());
+      }
+    }
+  }
+
+  public void requeryUnknownPayment(Long paymentId) {
+    PaymentRecord record =
+        paymentRepository
+            .findByIdForUpdate(paymentId)
+            .orElseThrow(() -> new NoSuchElementException("Payment " + paymentId + " not found"));
+    if (!"UNKNOWN".equals(record.getStatus())) {
+      return;
+    }
+
+    Payment payment = toPayment(record);
+    int attempts = record.getRetryCount() + 1;
+    record.setRetryCount(attempts);
+    String reason = null;
+
+    switch (queryBiller(payment)) {
+      case COMPLETED -> {
+        // TODO: capture the wallet hold.
+        payment.complete();
+        publishCompleted(payment, recipientOf(record), NotificationChannel.SMS);
+      }
+      case FAILED -> {
+        // TODO: release the wallet hold.
+        payment.fail();
+        payment.refund();
+        reason = "The biller refused the payment";
+        publishFailed(payment, recipientOf(record), NotificationChannel.SMS);
+      }
+      default -> {
+        // still unknown: money stays held, never refunded automatically (D-2, D-8)
+        if (attempts < RETRY_GAPS_MINUTES.length) {
+          record.setNextRetryAt(record.getNextRetryAt().plusMinutes(RETRY_GAPS_MINUTES[attempts]));
+        }
+      }
+    }
+    sync(record, payment, reason);
+  }
+
+  private Status queryBiller(Payment payment) {
+    try {
+      BillerAdapter adapter = ((BillPayment) payment).getService().getBiller().getAdapter();
+      if (!(adapter instanceof PaymentStatusProvider provider)) {
+        return Status.UNKNOWN;
+      }
+      SubmissionResult result = provider.queryStatus(payment.getId());
+      return result == null ? Status.UNKNOWN : result.getStatus();
+    } catch (RuntimeException e) {
+      return Status.UNKNOWN;
+    }
+  }
+
+  // ===================== payment flow =====================
+
+  // Returns the reason when the payment ended Rejected or Failed, otherwise null (US-22).
+  public String processPayment(Payment payment, String recipient, NotificationChannel channel) {
+    if (payment instanceof BillPayment bp) {
+      Service svc = bp.getService();
+      try {
+        catalog.getPayableService(svc.getBiller().getId(), svc.getId());
+      } catch (IllegalStateException | NoSuchElementException e) {
+        payment.reject(); // disabled biller or service (US-6)
+        return e.getMessage();
+      }
+      if (payment.getAmount().compareTo(svc.getMinAmount()) < 0
+          || payment.getAmount().compareTo(svc.getMaxAmount()) > 0) {
+        payment.reject();
+        return "Amount must be between "
+            + svc.getMinAmount().toPlainString()
+            + " and "
+            + svc.getMaxAmount().toPlainString()
+            + " EGP for this service";
+      }
+    }
+
     PaymentSubmissionProvider provider = findProvider(payment);
 
-    // TODO: fraud check (FraudCheckService) and wallet hold. If either fails: payment.reject().
+    // US-22, US-23, US-26: limits, daily total, velocity, blocked account.
+    if (!fraudCheckService.validate(payment.getInitiatedBy(), payment.getAmount())) {
+      payment.reject();
+      return "Rejected by fraud checks (payment limit, velocity or blocked account)";
+    }
+
+    // TODO: wallet hold of totalAmount; if the balance is not enough: payment.reject(); return
+    // reason.
     payment.holdFunds();
     payment.submit();
 
     SubmissionResult result = submitToBiller(provider, payment);
+    String reason = null;
 
     switch (result.getStatus()) {
       case COMPLETED -> {
-        // TODO: capture the wallet hold.
+        // TODO: capture the wallet hold, credit agent commission if it was an agent payment.
         payment.complete();
-        publish(
-            new PaymentCompletedEvent(
-                String.valueOf(payment.getId()),
-                recipient,
-                "Your payment has been completed successfully.",
-                channel));
+        publishCompleted(payment, recipient, channel);
       }
       case FAILED -> {
-        // TODO: release the wallet hold, then payment.refund().
+        // TODO: release the wallet hold (US-12).
         payment.fail();
-        publish(
-            new PaymentFailedEvent(
-                String.valueOf(payment.getId()), recipient, "Your payment has failed.", channel));
+        payment.refund();
+        reason = "The biller refused the payment";
+        publishFailed(payment, recipient, channel);
       }
-      case UNKNOWN -> payment.markUnknown();
-      case PENDING -> {} // stays in SentToBiller until the biller's callback
+      case UNKNOWN -> payment.markUnknown(); // money stays held (US-13)
+      case PENDING -> {} // stays SENT_TO_BILLER until the biller's callback
     }
+    return reason;
+  }
+
+  // ===================== helpers =====================
+
+  private void sync(PaymentRecord record, Payment payment, String reason) {
+    String newStatus = statusOf(payment);
+    if ("UNKNOWN".equals(newStatus) && !"UNKNOWN".equals(record.getStatus())) {
+      record.setRetryCount(0);
+      record.setNextRetryAt(LocalDateTime.now().plusMinutes(RETRY_GAPS_MINUTES[0]));
+    }
+    if ("COMPLETED".equals(newStatus) && record.getCompletedAt() == null) {
+      record.setCompletedAt(LocalDateTime.now());
+    }
+    record.setStatus(newStatus);
+    if (reason != null) {
+      record.setReason(reason);
+    }
+    paymentRepository.save(record);
+  }
+
+  private static String statusOf(Payment payment) {
+    PaymentState s = payment.getCurrentState();
+    if (s instanceof InitiatedState) return "INITIATED";
+    if (s instanceof FundsHeldState) return "FUNDS_HELD";
+    if (s instanceof SubmittedState) return "SENT_TO_BILLER";
+    if (s instanceof CompletedState) return "COMPLETED";
+    if (s instanceof FailedState) return "FAILED";
+    if (s instanceof UnknownState) return "UNKNOWN";
+    if (s instanceof RefundedState) return "REFUNDED";
+    if (s instanceof RejectedState) return "REJECTED";
+    throw new IllegalStateException("Unmapped payment state " + s.getClass().getSimpleName());
+  }
+
+  private static PaymentState stateOf(String status) {
+    return switch (status) {
+      case "INITIATED" -> new InitiatedState();
+      case "FUNDS_HELD" -> new FundsHeldState();
+      case "SENT_TO_BILLER" -> new SubmittedState();
+      case "COMPLETED" -> new CompletedState();
+      case "FAILED" -> new FailedState();
+      case "UNKNOWN" -> new UnknownState();
+      case "REFUNDED" -> new RefundedState();
+      case "REJECTED" -> new RejectedState();
+      default -> throw new IllegalStateException("Unknown payment status " + status);
+    };
+  }
+
+  private static String recipientOf(PaymentRecord r) {
+    return String.valueOf(r.getCustomerId()); // TODO: use the customer's phone number
+  }
+
+  // Rebuilds the payment object (with its state) from the stored row.
+  private Payment toPayment(PaymentRecord r) {
+    Customer customer =
+        customerRepository
+            .findById(r.getCustomerId())
+            .orElseThrow(() -> new NoSuchElementException("Customer not found"));
+    Wallet wallet = walletService.getByCustomerId(r.getCustomerId());
+    Service service = findService(r.getServiceId());
+    BillPayment payment =
+        new BillPayment(
+            r.getId(), r.getAmount(), r.getFee(), customer, wallet, r.getBillReference(), service);
+    payment.changeState(stateOf(r.getStatus()));
+    return payment;
+  }
+
+  // Not getPayableService: a stored payment must still load after its biller is disabled.
+  private Service findService(Long serviceId) {
+    return catalog.findAll().stream()
+        .flatMap(b -> b.getServices().stream())
+        .filter(s -> s.getId().equals(serviceId))
+        .findFirst()
+        .orElseThrow(() -> new NoSuchElementException("Service " + serviceId + " not found"));
   }
 
   private PaymentSubmissionProvider findProvider(Payment payment) {
@@ -74,11 +376,27 @@ public class PaymentService {
     }
   }
 
+  private void publishCompleted(Payment payment, String recipient, NotificationChannel channel) {
+    publish(
+        new PaymentCompletedEvent(
+            String.valueOf(payment.getId()),
+            recipient,
+            "Your payment has been completed successfully.",
+            channel));
+  }
+
+  private void publishFailed(Payment payment, String recipient, NotificationChannel channel) {
+    publish(
+        new PaymentFailedEvent(
+            String.valueOf(payment.getId()), recipient, "Your payment has failed.", channel));
+  }
+
   private void publish(Object event) {
     try {
       eventPublisher.publishEvent(event);
     } catch (RuntimeException e) {
-      // A failed notification must never change the payment.
+      // US-29: a failed notification must never change the payment, so only log it.
+      log.warn("Could not publish {}: {}", event.getClass().getSimpleName(), e.getMessage(), e);
     }
   }
 }

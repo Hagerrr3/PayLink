@@ -13,6 +13,8 @@ CREATE TABLE payments (
     service_id        BIGINT         NOT NULL REFERENCES services (service_id),
     fee_rule_id       BIGINT REFERENCES fee_rules (fee_rule_id),
     promotion_id      BIGINT REFERENCES promotions (promotion_id),
+    bill_reference    VARCHAR(100)   NOT NULL,   -- added: meter / phone number the bill is for
+    idempotency_key   VARCHAR(100)   NOT NULL,   -- added: US-10, D-9
     amount            NUMERIC(19, 2) NOT NULL,
     service_fee       NUMERIC(19, 2) NOT NULL,
     total_amount      NUMERIC(19, 2) NOT NULL,
@@ -25,6 +27,7 @@ CREATE TABLE payments (
     created_at        TIMESTAMP      NOT NULL DEFAULT (now() AT TIME ZONE 'UTC'),
     completed_at      TIMESTAMP,
     CONSTRAINT uq_payments_reference UNIQUE (payment_reference),
+    CONSTRAINT uq_payments_customer_key UNIQUE (customer_id, idempotency_key),
     CONSTRAINT ck_payments_amount CHECK (amount > 0),
     CONSTRAINT ck_payments_fee CHECK (service_fee >= 0),
     CONSTRAINT ck_payments_total CHECK (total_amount = amount + service_fee),
