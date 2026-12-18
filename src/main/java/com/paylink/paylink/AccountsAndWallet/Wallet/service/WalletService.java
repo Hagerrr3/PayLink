@@ -51,6 +51,13 @@ public class WalletService {
   }
 
   @Transactional(readOnly = true)
+  public Wallet getByAgentId(Long agentId) {
+    return walletRepository
+        .findByAgentId(agentId)
+        .orElseThrow(() -> new AccountNotFoundException("Wallet of agent", agentId));
+  }
+
+  @Transactional(readOnly = true)
   public List<LedgerEntry> getHistory(Long walletId) {
     if (!walletRepository.existsById(walletId)) {
       throw new AccountNotFoundException("Wallet", walletId);
@@ -76,7 +83,7 @@ public class WalletService {
     }
 
     Wallet wallet = lockWallet(walletId);
-    wallet.deposit(amount); // also validates the amount
+    wallet.deposit(amount);
 
     TopUp topUp =
         topUpRepository.save(
@@ -87,6 +94,7 @@ public class WalletService {
                 method,
                 "TOPUP-" + UUID.randomUUID(),
                 TopUpStatus.COMPLETED));
+
     ledgerEntryRepository.save(
         new LedgerEntry(
             walletId,
@@ -117,6 +125,7 @@ public class WalletService {
   /** FR-12: reserves money for a payment before the biller is called. One hold per payment. */
   public Hold placeHold(Long walletId, Long paymentId, BigDecimal amount) {
     Wallet wallet = lockWallet(walletId);
+
     // checked after the lock, so a concurrent hold for the same payment is already visible
     if (holdRepository.existsByPaymentId(paymentId)) {
       throw new InvalidAccountStateException("A hold already exists for payment " + paymentId);
