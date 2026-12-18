@@ -1,11 +1,11 @@
 package com.paylink.paylink.AccountsAndWallet.Accounts.web;
 
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AccountNotFoundException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AuthenticationFailedException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.DuplicateAccountException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InsufficientRoleException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InvalidAccountStateException;
 import com.paylink.paylink.AccountsAndWallet.Wallet.exception.InsufficientFundsException;
-import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AuthenticationFailedException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -53,9 +53,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(AuthenticationFailedException.class)
   ProblemDetail unauthorized(AuthenticationFailedException ex) {
-    return ProblemDetail.forStatusAndDetail(
-            HttpStatus.UNAUTHORIZED,
-            ex.getMessage()
-    );
+    return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
   }
 }

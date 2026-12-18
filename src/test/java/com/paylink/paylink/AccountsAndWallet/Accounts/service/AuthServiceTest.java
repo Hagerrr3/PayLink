@@ -8,206 +8,150 @@ import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AuthenticationFailedException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.repository.AgentRepository;
 import com.paylink.paylink.AccountsAndWallet.Accounts.repository.CustomerRepository;
-
 import java.util.Optional;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
-    @Mock
-    CustomerRepository customerRepository;
+  @Mock CustomerRepository customerRepository;
 
-    @Mock
-    AgentRepository agentRepository;
+  @Mock AgentRepository agentRepository;
 
-    @Mock
-    PasswordEncoder passwordEncoder;
+  @Mock PasswordEncoder passwordEncoder;
 
-    @Mock
-    JwtService jwtService;
+  @Mock JwtService jwtService;
 
-    private AuthService authService;
+  private AuthService authService;
 
-    @BeforeEach
-    void setUp() {
+  @BeforeEach
+  void setUp() {
 
-        authService = new AuthService(
-                customerRepository,
-                agentRepository,
-                passwordEncoder,
-                jwtService
-        );
-    }
+    authService = new AuthService(customerRepository, agentRepository, passwordEncoder, jwtService);
+  }
 
-    @Test
-    void customerCanLoginSuccessfully() {
+  @Test
+  void customerCanLoginSuccessfully() {
 
-        Customer customer = mock(Customer.class);
+    Customer customer = mock(Customer.class);
 
-        when(customerRepository.findByPhoneNumber("01012345678"))
-                .thenReturn(Optional.of(customer));
+    when(customerRepository.findByPhoneNumber("01012345678")).thenReturn(Optional.of(customer));
 
-        when(passwordEncoder.matches("password123", "hash"))
-                .thenReturn(true);
+    when(passwordEncoder.matches("password123", "hash")).thenReturn(true);
 
-        when(customer.getPasswordHash()).thenReturn("hash");
-        when(customer.getId()).thenReturn(1L);
-        when(customer.getFullName()).thenReturn("Customer One");
-        when(customer.getPhoneNumber()).thenReturn("01012345678");
+    when(customer.getPasswordHash()).thenReturn("hash");
+    when(customer.getId()).thenReturn(1L);
+    when(customer.getFullName()).thenReturn("Customer One");
+    when(customer.getPhoneNumber()).thenReturn("01012345678");
 
-        when(customer.isBlockedAt(any())).thenReturn(false);
+    when(customer.isBlockedAt(any())).thenReturn(false);
 
-        when(jwtService.generateToken(
-                1L, "01012345678", "CUSTOMER"))
-                .thenReturn("customer.jwt");
+    when(jwtService.generateToken(1L, "01012345678", "CUSTOMER")).thenReturn("customer.jwt");
 
-        when(jwtService.getExpirationMs())
-                .thenReturn(3600000L);
+    when(jwtService.getExpirationMs()).thenReturn(3600000L);
 
-        AuthService.LoginResult result =
-                authService.loginCustomer(
-                        "01012345678",
-                        "password123"
-                );
+    AuthService.LoginResult result = authService.loginCustomer("01012345678", "password123");
 
-        assertEquals("customer.jwt", result.accessToken());
-        assertEquals("CUSTOMER", result.accountType());
-        assertEquals(1L, result.accountId());
-        assertEquals("Customer One", result.fullName());
+    assertEquals("customer.jwt", result.accessToken());
+    assertEquals("CUSTOMER", result.accountType());
+    assertEquals(1L, result.accountId());
+    assertEquals("Customer One", result.fullName());
 
-        verify(jwtService).generateToken(
-                1L, "01012345678", "CUSTOMER"
-        );
-    }
+    verify(jwtService).generateToken(1L, "01012345678", "CUSTOMER");
+  }
 
-    @Test
-    void customerCannotLoginWithIncorrectPassword() {
+  @Test
+  void customerCannotLoginWithIncorrectPassword() {
 
-        Customer customer = mock(Customer.class);
+    Customer customer = mock(Customer.class);
 
-        when(customerRepository.findByPhoneNumber("01012345678"))
-                .thenReturn(Optional.of(customer));
+    when(customerRepository.findByPhoneNumber("01012345678")).thenReturn(Optional.of(customer));
 
-        when(customer.getPasswordHash()).thenReturn("hash");
+    when(customer.getPasswordHash()).thenReturn("hash");
 
-        when(passwordEncoder.matches("wrongpass", "hash"))
-                .thenReturn(false);
+    when(passwordEncoder.matches("wrongpass", "hash")).thenReturn(false);
 
-        assertThrows(
-                AuthenticationFailedException.class,
-                () -> authService.loginCustomer(
-                        "01012345678",
-                        "wrongpass"
-                )
-        );
+    assertThrows(
+        AuthenticationFailedException.class,
+        () -> authService.loginCustomer("01012345678", "wrongpass"));
 
-        verify(jwtService, never())
-                .generateToken(any(), any(), any());
-    }
+    verify(jwtService, never()).generateToken(any(), any(), any());
+  }
 
-    @Test
-    void blockedCustomerCannotLogin() {
+  @Test
+  void blockedCustomerCannotLogin() {
 
-        Customer customer = mock(Customer.class);
+    Customer customer = mock(Customer.class);
 
-        when(customerRepository.findByPhoneNumber("01012345678"))
-                .thenReturn(Optional.of(customer));
+    when(customerRepository.findByPhoneNumber("01012345678")).thenReturn(Optional.of(customer));
 
-        when(customer.getPasswordHash()).thenReturn("hash");
+    when(customer.getPasswordHash()).thenReturn("hash");
 
-        when(passwordEncoder.matches("password123", "hash"))
-                .thenReturn(true);
+    when(passwordEncoder.matches("password123", "hash")).thenReturn(true);
 
-        when(customer.isBlockedAt(any())).thenReturn(true);
+    when(customer.isBlockedAt(any())).thenReturn(true);
 
-        assertThrows(
-                AuthenticationFailedException.class,
-                () -> authService.loginCustomer(
-                        "01012345678",
-                        "password123"
-                )
-        );
+    assertThrows(
+        AuthenticationFailedException.class,
+        () -> authService.loginCustomer("01012345678", "password123"));
 
-        verify(jwtService, never())
-                .generateToken(any(), any(), any());
-    }
+    verify(jwtService, never()).generateToken(any(), any(), any());
+  }
 
-    @Test
-    void agentCanLoginSuccessfully() {
+  @Test
+  void agentCanLoginSuccessfully() {
 
-        Agent agent = mock(Agent.class);
+    Agent agent = mock(Agent.class);
 
-        when(agentRepository.findByPhoneNumber("01012345678"))
-                .thenReturn(Optional.of(agent));
+    when(agentRepository.findByPhoneNumber("01012345678")).thenReturn(Optional.of(agent));
 
-        when(agent.getPasswordHash()).thenReturn("hash");
+    when(agent.getPasswordHash()).thenReturn("hash");
 
-        when(passwordEncoder.matches("password123", "hash"))
-                .thenReturn(true);
+    when(passwordEncoder.matches("password123", "hash")).thenReturn(true);
 
-        when(agent.getStatus())
-                .thenReturn(com.paylink.paylink.AccountsAndWallet.Accounts.domain.AccountStatus.ACTIVE);
+    when(agent.getStatus())
+        .thenReturn(com.paylink.paylink.AccountsAndWallet.Accounts.domain.AccountStatus.ACTIVE);
 
-        when(agent.getId()).thenReturn(2L);
-        when(agent.getFullName()).thenReturn("Agent One");
-        when(agent.getPhoneNumber()).thenReturn("01012345678");
+    when(agent.getId()).thenReturn(2L);
+    when(agent.getFullName()).thenReturn("Agent One");
+    when(agent.getPhoneNumber()).thenReturn("01012345678");
 
-        when(jwtService.generateToken(
-                2L, "01012345678", "AGENT"))
-                .thenReturn("agent.jwt");
+    when(jwtService.generateToken(2L, "01012345678", "AGENT")).thenReturn("agent.jwt");
 
-        when(jwtService.getExpirationMs())
-                .thenReturn(3600000L);
+    when(jwtService.getExpirationMs()).thenReturn(3600000L);
 
-        AuthService.LoginResult result =
-                authService.loginAgent(
-                        "01012345678",
-                        "password123"
-                );
+    AuthService.LoginResult result = authService.loginAgent("01012345678", "password123");
 
-        assertEquals("agent.jwt", result.accessToken());
-        assertEquals("AGENT", result.accountType());
-        assertEquals(2L, result.accountId());
+    assertEquals("agent.jwt", result.accessToken());
+    assertEquals("AGENT", result.accountType());
+    assertEquals(2L, result.accountId());
 
-        verify(jwtService).generateToken(
-                2L, "01012345678", "AGENT"
-        );
-    }
+    verify(jwtService).generateToken(2L, "01012345678", "AGENT");
+  }
 
-    @Test
-    void blockedAgentCannotLogin() {
+  @Test
+  void blockedAgentCannotLogin() {
 
-        Agent agent = mock(Agent.class);
+    Agent agent = mock(Agent.class);
 
-        when(agentRepository.findByPhoneNumber("01012345678"))
-                .thenReturn(Optional.of(agent));
+    when(agentRepository.findByPhoneNumber("01012345678")).thenReturn(Optional.of(agent));
 
-        when(agent.getPasswordHash()).thenReturn("hash");
+    when(agent.getPasswordHash()).thenReturn("hash");
 
-        when(passwordEncoder.matches("password123", "hash"))
-                .thenReturn(true);
+    when(passwordEncoder.matches("password123", "hash")).thenReturn(true);
 
-        when(agent.getStatus())
-                .thenReturn(com.paylink.paylink.AccountsAndWallet.Accounts.domain.AccountStatus.BLOCKED);
+    when(agent.getStatus())
+        .thenReturn(com.paylink.paylink.AccountsAndWallet.Accounts.domain.AccountStatus.BLOCKED);
 
-        assertThrows(
-                AuthenticationFailedException.class,
-                () -> authService.loginAgent(
-                        "01012345678",
-                        "password123"
-                )
-        );
+    assertThrows(
+        AuthenticationFailedException.class,
+        () -> authService.loginAgent("01012345678", "password123"));
 
-        verify(jwtService, never())
-                .generateToken(any(), any(), any());
-    }
+    verify(jwtService, never()).generateToken(any(), any(), any());
+  }
 }
