@@ -3,6 +3,7 @@ package com.paylink.paylink.FraudChecks;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
 import java.math.BigDecimal;
 
+@org.springframework.stereotype.Service
 public class FraudCheckService {
 
   private final FraudChecker firstChecker;

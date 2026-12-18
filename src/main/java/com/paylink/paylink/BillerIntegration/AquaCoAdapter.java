@@ -9,13 +9,16 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 
+@org.springframework.stereotype.Component
 public class AquaCoAdapter extends BillerAdapter
-    implements BillInquiryProvider, PaymentSubmissionProvider {
+    implements BillInquiryProvider, PaymentSubmissionProvider, PaymentStatusProvider {
 
   private final String baseUrl;
   private final HttpClient client = HttpClient.newHttpClient();
 
-  public AquaCoAdapter(String baseUrl) {
+  public AquaCoAdapter(
+      @org.springframework.beans.factory.annotation.Value("${paylink.billers.aquaco.url}")
+          String baseUrl) {
     this.baseUrl = baseUrl;
   }
 
@@ -101,5 +104,18 @@ public class AquaCoAdapter extends BillerAdapter
       }
       return new SubmissionResult(Status.UNKNOWN, null);
     }
+  }
+
+  // US-13, US-14: asks AquaCo what happened to a payment whose answer was lost or late.
+  @Override
+  public SubmissionResult queryStatus(Long paymentId) {
+    HttpRequest request =
+        HttpRequest.newBuilder()
+            .uri(URI.create(baseUrl + "/payments/" + paymentId))
+            .timeout(Duration.ofSeconds(10))
+            .header("Accept", "application/xml")
+            .GET()
+            .build();
+    return sendStatusQuery(client, request);
   }
 }
