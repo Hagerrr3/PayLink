@@ -1,7 +1,7 @@
 package com.paylink.paylink.Payment;
 
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
-import com.paylink.paylink.AccountsAndWallet.Accounts.repository.CustomerRepository; // CHECK path
+import com.paylink.paylink.AccountsAndWallet.Accounts.repository.CustomerRepository;
 import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Hold;
 import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Wallet;
 import com.paylink.paylink.AccountsAndWallet.Wallet.exception.InsufficientFundsException;
@@ -13,6 +13,8 @@ import com.paylink.paylink.BillerIntegration.PaymentStatusProvider;
 import com.paylink.paylink.BillerIntegration.PaymentSubmissionProvider;
 import com.paylink.paylink.BillerIntegration.SubmissionResult;
 import com.paylink.paylink.BillerIntegration.SubmissionResult.Status;
+import com.paylink.paylink.FeesAndCommissions.service.CommissionService;
+import com.paylink.paylink.FeesAndCommissions.service.FeeCalculationService;
 import com.paylink.paylink.FraudChecks.FraudCheckService;
 import com.paylink.paylink.Notifications.events.PaymentCompletedEvent;
 import com.paylink.paylink.Notifications.events.PaymentFailedEvent;
@@ -31,7 +33,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
-import com.paylink.paylink.FeesAndCommissions.service.FeeCalculationService;
+
 @org.springframework.stereotype.Service
 @org.springframework.transaction.annotation.Transactional
 public class PaymentService {
@@ -41,22 +43,25 @@ public class PaymentService {
 
   // US-13: re-queries happen 1, 5 and 15 minutes after the payment became Unknown.
   private static final long[] RETRY_GAPS_MINUTES = {1, 4, 10};
-  private final FeeCalculationService feeCalculationService;
+
   private final ApplicationEventPublisher eventPublisher;
   private final BillerCatalogService catalog;
   private final WalletService walletService;
   private final FraudCheckService fraudCheckService;
   private final PaymentRepository paymentRepository;
   private final CustomerRepository customerRepository;
+  private final FeeCalculationService feeCalculationService;
+  private final CommissionService commissionService;
 
-    public PaymentService(
+  public PaymentService(
       ApplicationEventPublisher eventPublisher,
       BillerCatalogService catalog,
       WalletService walletService,
       FraudCheckService fraudCheckService,
       PaymentRepository paymentRepository,
       CustomerRepository customerRepository,
-      FeeCalculationService feeCalculationService) {
+      FeeCalculationService feeCalculationService,
+      CommissionService commissionService) {
     this.eventPublisher = eventPublisher;
     this.catalog = catalog;
     this.walletService = walletService;
@@ -64,6 +69,7 @@ public class PaymentService {
     this.paymentRepository = paymentRepository;
     this.customerRepository = customerRepository;
     this.feeCalculationService = feeCalculationService;
+    this.commissionService = commissionService;
   }
 
   // ===================== used by PaymentController =====================
@@ -87,22 +93,28 @@ public class PaymentService {
     if (!service.getBiller().getId().equals(req.billerId())) {
       throw new IllegalArgumentException("Service does not belong to this biller");
     }
+    if (req.agentId() != null) {
+      // US-21: fail now if the agent has no wallet, not after the biller was already paid.
+      walletService.getByAgentId(req.agentId());
+    }
     Wallet wallet = walletService.getByCustomerId(req.customerId());
     BigDecimal fee =
         feeCalculationService.calculateFee(
             service.getId(), req.amount(), service.getBiller().getId(), LocalDateTime.now());
+
     // The unique (customer_id, idempotency_key) constraint is the backstop if two identical
     // requests arrive at the same moment.
-    PaymentRecord record =
-        paymentRepository.saveAndFlush(
-            new PaymentRecord(
-                req.customerId(),
-                req.serviceId(),
-                req.billReference(),
-                req.amount(),
-                fee,
-                req.amount().add(fee),
-                idempotencyKey));
+    PaymentRecord newRecord =
+        new PaymentRecord(
+            req.customerId(),
+            req.serviceId(),
+            req.billReference(),
+            req.amount(),
+            fee,
+            req.amount().add(fee),
+            idempotencyKey);
+    newRecord.setAgentId(req.agentId());
+    PaymentRecord record = paymentRepository.saveAndFlush(newRecord);
 
     BillPayment payment =
         new BillPayment(
@@ -276,7 +288,7 @@ public class PaymentService {
     switch (result.getStatus()) {
       case COMPLETED -> {
         walletService.captureHold(holdOf(payment).getId());
-        // TODO: credit the agent commission (40% of the fee) if it was an agent payment.
+        // the agent commission (US-21) is credited in sync(), once the payment is stored Completed
         payment.complete();
         publishCompleted(payment, recipient, channel);
       }
@@ -305,6 +317,9 @@ public class PaymentService {
 
   private void sync(PaymentRecord record, Payment payment, String reason) {
     String newStatus = statusOf(payment);
+    boolean justCompleted =
+        "COMPLETED".equals(newStatus) && !"COMPLETED".equals(record.getStatus());
+
     if ("UNKNOWN".equals(newStatus) && !"UNKNOWN".equals(record.getStatus())) {
       record.setRetryCount(0);
       record.setNextRetryAt(LocalDateTime.now().plusMinutes(RETRY_GAPS_MINUTES[0]));
@@ -317,6 +332,12 @@ public class PaymentService {
       record.setReason(reason);
     }
     paymentRepository.save(record);
+
+    // US-21: 40% of the service fee goes to the agent, only when the payment completes.
+    if (justCompleted && record.getAgentId() != null) {
+      commissionService.calculateAndCreditCommission(
+          record.getAgentId(), payment.getId(), payment.getFee());
+    }
   }
 
   private static String statusOf(Payment payment) {
@@ -346,7 +367,7 @@ public class PaymentService {
     };
   }
 
-    private static String recipientOf(Payment payment) {
+  private static String recipientOf(Payment payment) {
     return payment.getInitiatedBy().getPhoneNumber();
   }
 

@@ -23,8 +23,13 @@ public class PaymentController {
   }
 
   public record PayRequest(
-      Long customerId, Long billerId, Long serviceId, String billReference, BigDecimal amount) {}
-
+    Long customerId,
+    Long billerId,
+    Long serviceId,
+    String billReference,
+    BigDecimal amount,
+    Long agentId) {}
+    
   public record PaymentResponse(
       Long id,
       String reference,

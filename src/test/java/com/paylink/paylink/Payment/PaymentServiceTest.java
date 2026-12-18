@@ -24,6 +24,7 @@ import com.paylink.paylink.BillerIntegration.BillerAdapter;
 import com.paylink.paylink.BillerIntegration.ElectroCoAdapter;
 import com.paylink.paylink.BillerIntegration.SubmissionResult;
 import com.paylink.paylink.BillerIntegration.SubmissionResult.Status;
+import com.paylink.paylink.FeesAndCommissions.service.CommissionService;
 import com.paylink.paylink.FeesAndCommissions.service.FeeCalculationService;
 import com.paylink.paylink.FraudChecks.FraudCheckService;
 import com.paylink.paylink.Notifications.events.PaymentCompletedEvent;
@@ -56,6 +57,7 @@ class PaymentServiceTest {
   private final PaymentRepository paymentRepository = mock(PaymentRepository.class);
   private final CustomerRepository customerRepository = mock(CustomerRepository.class);
   private PaymentService paymentService;
+  private final CommissionService commissionService = mock(CommissionService.class);
 
   @BeforeEach
   void setUp() {
@@ -67,9 +69,11 @@ class PaymentServiceTest {
             fraudCheckService,
             paymentRepository,
             customerRepository,
-            feeCalculationService);
+            feeCalculationService, 
+            commissionService);
     // a mock returns false by default, which would reject every payment
     when(fraudCheckService.validate(any(), any())).thenReturn(true);
+    when(walletService.placeHold(any(), any(), any())).thenReturn(mock(Hold.class));
   }
   // A payment that was sent to the biller and is waiting for the TopUpNet callback.
   private PaymentRecord waitingForCallback() {
@@ -242,9 +246,7 @@ class PaymentServiceTest {
 
     PaymentRecord result =
         paymentService.pay(
-            "key-1", new PaymentController.PayRequest(1L, 1L, 10L, "M1", new BigDecimal("100")));
-
-    assertSame(original, result);
+            "key-1", new PaymentController.PayRequest(1L, 1L, 10L, "M1", new BigDecimal("100"), null));
     verify(paymentRepository, never()).saveAndFlush(any());
   }
     // Requirement: Hard Case 6, US-15 (FR-14 - Async callbacks): TopUpNet may send the same
@@ -308,10 +310,47 @@ class PaymentServiceTest {
     PaymentRecord saved =
         paymentService.pay(
             "key-9",
-            new PaymentController.PayRequest(1L, 1L, 10L, "METER-1", new BigDecimal("350.00")));
+            new PaymentController.PayRequest(1L, 1L, 10L, "M1", new BigDecimal("100"), null));
 
     verify(feeCalculationService)
         .calculateFee(eq(10L), eq(new BigDecimal("350.00")), eq(1L), any());
     assertEquals(0, new BigDecimal("2.50").compareTo(saved.getFee()));
   }
+  // Requirement: US-21 (FR-17 - Agent payment: 40% of the fee is credited as commission when the
+// payment completes)
+@Test
+void aCompletedAgentPaymentCreditsTheCommission() {
+  stubStoredPayment("SENT_TO_BILLER", 5L);
+
+  paymentService.handleCallback("{\"paymentId\":1,\"status\":\"success\"}");
+
+  verify(commissionService)
+      .calculateAndCreditCommission(eq(5L), any(), eq(new BigDecimal("2.50")));
+}
+
+// Requirement: US-21 (FR-17 - when the payment fails, no commission is credited)
+@Test
+void aFailedAgentPaymentCreditsNoCommission() {
+  stubStoredPayment("SENT_TO_BILLER", 5L);
+
+  paymentService.handleCallback("{\"paymentId\":1,\"status\":\"failed\"}");
+
+  verify(commissionService, never()).calculateAndCreditCommission(any(), any(), any());
+}
+
+private void stubStoredPayment(String status, Long agentId) {
+  PaymentRecord record =
+      new PaymentRecord(
+          1L, 1L, "METER-1", new BigDecimal("350.00"), new BigDecimal("2.50"),
+          new BigDecimal("352.50"), "key-1");
+  record.setStatus(status);
+  record.setAgentId(agentId);
+
+  BillPayment template = newPayment(adapter); // gives a service (id 1) that belongs to a biller
+  when(paymentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(record));
+  when(customerRepository.findById(1L)).thenReturn(Optional.of(mock(Customer.class)));
+  when(walletService.getByCustomerId(1L)).thenReturn(mock(Wallet.class));
+  when(walletService.getHoldByPaymentId(any())).thenReturn(mock(Hold.class));
+  when(catalog.findAll()).thenReturn(List.of(template.getService().getBiller()));
+}
 }

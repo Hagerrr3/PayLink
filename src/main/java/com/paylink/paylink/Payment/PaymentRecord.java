@@ -26,6 +26,9 @@ public class PaymentRecord {
   @Column(name = "customer_id", nullable = false)
   private Long customerId;
 
+  @Column(name = "agent_id")
+  private Long agentId;
+
   @Column(name = "service_id", nullable = false)
   private Long serviceId;
 
@@ -88,83 +91,27 @@ public class PaymentRecord {
     this.createdAt = LocalDateTime.now();
   }
 
-  public Long getId() {
-    return id;
-  }
+  public Long getId() { return id; }
+  public String getPaymentReference() { return paymentReference; }
+  public Long getCustomerId() { return customerId; }
+  public Long getAgentId() { return agentId; }
+  public Long getServiceId() { return serviceId; }
+  public String getBillReference() { return billReference; }
+  public String getIdempotencyKey() { return idempotencyKey; }
+  public BigDecimal getAmount() { return amount; }
+  public BigDecimal getFee() { return fee; }
+  public BigDecimal getTotalAmount() { return totalAmount; }
+  public String getStatus() { return status; }
+  public String getReason() { return reason; }
+  public int getRetryCount() { return retryCount; }
+  public LocalDateTime getNextRetryAt() { return nextRetryAt; }
+  public LocalDateTime getCreatedAt() { return createdAt; }
+  public LocalDateTime getCompletedAt() { return completedAt; }
 
-  public String getPaymentReference() {
-    return paymentReference;
-  }
-
-  public Long getCustomerId() {
-    return customerId;
-  }
-
-  public Long getServiceId() {
-    return serviceId;
-  }
-
-  public String getBillReference() {
-    return billReference;
-  }
-
-  public String getIdempotencyKey() {
-    return idempotencyKey;
-  }
-
-  public BigDecimal getAmount() {
-    return amount;
-  }
-
-  public BigDecimal getFee() {
-    return fee;
-  }
-
-  public BigDecimal getTotalAmount() {
-    return totalAmount;
-  }
-
-  public String getStatus() {
-    return status;
-  }
-
-  public String getReason() {
-    return reason;
-  }
-
-  public int getRetryCount() {
-    return retryCount;
-  }
-
-  public LocalDateTime getNextRetryAt() {
-    return nextRetryAt;
-  }
-
-  public LocalDateTime getCreatedAt() {
-    return createdAt;
-  }
-
-  public LocalDateTime getCompletedAt() {
-    return completedAt;
-  }
-
-  public void setStatus(String status) {
-    this.status = status;
-  }
-
-  public void setReason(String reason) {
-    this.reason = reason;
-  }
-
-  public void setRetryCount(int retryCount) {
-    this.retryCount = retryCount;
-  }
-
-  public void setNextRetryAt(LocalDateTime nextRetryAt) {
-    this.nextRetryAt = nextRetryAt;
-  }
-
-  public void setCompletedAt(LocalDateTime completedAt) {
-    this.completedAt = completedAt;
-  }
+  public void setAgentId(Long agentId) { this.agentId = agentId; }
+  public void setStatus(String status) { this.status = status; }
+  public void setReason(String reason) { this.reason = reason; }
+  public void setRetryCount(int retryCount) { this.retryCount = retryCount; }
+  public void setNextRetryAt(LocalDateTime nextRetryAt) { this.nextRetryAt = nextRetryAt; }
+  public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
 }
