@@ -2,6 +2,8 @@ package com.paylink.paylink.messaging;
 
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
+import com.paylink.paylink.TestcontainersConfiguration;
+import org.springframework.context.annotation.Import;
 
 import com.paylink.paylink.Notifications.events.PaymentCompletedEvent;
 import com.paylink.paylink.Notifications.events.PaymentFailedEvent;
@@ -14,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest
+@Import(TestcontainersConfiguration.class)
 class NotificationRabbitMQIntegrationTest {
 
   @Autowired private NotificationEventPublisher publisher;
