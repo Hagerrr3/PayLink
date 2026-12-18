@@ -8,8 +8,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.paylink.paylink.AccountsAndWallet.audit.AuditAction;
-import com.paylink.paylink.AccountsAndWallet.audit.AuditService;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.AccountStatus;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Agent;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffRole;
@@ -18,8 +16,9 @@ import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AccountNotFoundE
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.DuplicateAccountException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InsufficientRoleException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.repository.AgentRepository;
-import com.paylink.paylink.AccountsAndWallet.Accounts.service.AgentService;
-import com.paylink.paylink.AccountsAndWallet.Accounts.service.StaffAccessGuard;
+import com.paylink.paylink.AccountsAndWallet.Wallet.service.WalletService;
+import com.paylink.paylink.AccountsAndWallet.audit.AuditAction;
+import com.paylink.paylink.AccountsAndWallet.audit.AuditService;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +35,7 @@ class AgentServiceTest {
   @Mock PasswordEncoder passwordEncoder;
   @Mock StaffAccessGuard guard;
   @Mock AuditService auditService;
+  @Mock WalletService walletService;
   @InjectMocks AgentService service;
 
   private StaffUser staff(Long id, StaffRole role) {

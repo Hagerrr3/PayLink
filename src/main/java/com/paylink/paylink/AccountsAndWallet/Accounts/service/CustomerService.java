@@ -5,14 +5,15 @@ import static com.paylink.paylink.AccountsAndWallet.Accounts.service.InputRules.
 import static com.paylink.paylink.AccountsAndWallet.Accounts.service.InputRules.requireValidPassword;
 import static com.paylink.paylink.AccountsAndWallet.Accounts.service.InputRules.trim;
 
-import com.paylink.paylink.AccountsAndWallet.audit.AuditAction;
-import com.paylink.paylink.AccountsAndWallet.audit.AuditService;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffRole;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffUser;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AccountNotFoundException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.DuplicateAccountException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.repository.CustomerRepository;
+import com.paylink.paylink.AccountsAndWallet.Wallet.service.WalletService;
+import com.paylink.paylink.AccountsAndWallet.audit.AuditAction;
+import com.paylink.paylink.AccountsAndWallet.audit.AuditService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,16 +26,19 @@ public class CustomerService {
   private final PasswordEncoder passwordEncoder;
   private final StaffAccessGuard guard;
   private final AuditService auditService;
+  private final WalletService walletService;
 
   public CustomerService(
       CustomerRepository customerRepository,
       PasswordEncoder passwordEncoder,
       StaffAccessGuard guard,
-      AuditService auditService) {
+      AuditService auditService,
+      WalletService walletService) {
     this.customerRepository = customerRepository;
     this.passwordEncoder = passwordEncoder;
     this.guard = guard;
     this.auditService = auditService;
+    this.walletService = walletService;
   }
 
   /**
@@ -53,7 +57,9 @@ public class CustomerService {
     }
     Customer customer =
         new Customer(trim(fullName), phone, normalisedEmail, passwordEncoder.encode(rawPassword));
-    return customerRepository.save(customer);
+    Customer saved = customerRepository.save(customer);
+    walletService.createWalletForCustomer(saved.getId());
+    return saved;
   }
 
   @Transactional(readOnly = true)
