@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 
-import com.paylink.paylink.AccountsAndWallet.User;
-import com.paylink.paylink.AccountsAndWallet.Wallet;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
+import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Wallet;
 import com.paylink.paylink.BillerCatalog.Service;
 import com.paylink.paylink.Payment.State.CompletedState;
 import com.paylink.paylink.Payment.State.FailedState;
@@ -25,7 +25,7 @@ public class PaymentStateTest {
         1L,
         new BigDecimal("350.00"),
         new BigDecimal("2.50"),
-        mock(User.class),
+        mock(Customer.class),
         mock(Wallet.class),
         "METER-1",
         mock(Service.class));

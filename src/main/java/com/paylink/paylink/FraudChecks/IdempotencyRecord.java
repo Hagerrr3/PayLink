@@ -1,16 +1,16 @@
 package com.paylink.paylink.FraudChecks;
 
-import com.paylink.paylink.AccountsAndWallet.User;
+import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
 import com.paylink.paylink.Payment.Payment;
 
 public class IdempotencyRecord {
   private String key;
-  private User user;
+  private Customer customer;
   private Payment payment;
 
-  public IdempotencyRecord(String key, User user, Payment payment) {
+  public IdempotencyRecord(String key, Customer customer, Payment payment) {
     this.key = key;
-    this.user = user;
+    this.customer = customer;
     this.payment = payment;
   }
 
@@ -18,8 +18,8 @@ public class IdempotencyRecord {
     return key;
   }
 
-  public User getUser() {
-    return user;
+  public Customer getUser() {
+    return customer;
   }
 
   public Payment getPayment() {

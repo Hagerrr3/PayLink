@@ -4,14 +4,15 @@ import static com.paylink.paylink.AccountsAndWallet.Accounts.service.InputRules.
 import static com.paylink.paylink.AccountsAndWallet.Accounts.service.InputRules.requireValidPassword;
 import static com.paylink.paylink.AccountsAndWallet.Accounts.service.InputRules.trim;
 
-import com.paylink.paylink.AccountsAndWallet.Accounts.audit.AuditAction;
-import com.paylink.paylink.AccountsAndWallet.Accounts.audit.AuditService;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Agent;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffRole;
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.StaffUser;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AccountNotFoundException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.DuplicateAccountException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.repository.AgentRepository;
+import com.paylink.paylink.AccountsAndWallet.Wallet.service.WalletService;
+import com.paylink.paylink.AccountsAndWallet.audit.AuditAction;
+import com.paylink.paylink.AccountsAndWallet.audit.AuditService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,16 +25,19 @@ public class AgentService {
   private final PasswordEncoder passwordEncoder;
   private final StaffAccessGuard guard;
   private final AuditService auditService;
+  private final WalletService walletService;
 
   public AgentService(
       AgentRepository agentRepository,
       PasswordEncoder passwordEncoder,
       StaffAccessGuard guard,
-      AuditService auditService) {
+      AuditService auditService,
+      WalletService walletService) {
     this.agentRepository = agentRepository;
     this.passwordEncoder = passwordEncoder;
     this.guard = guard;
     this.auditService = auditService;
+    this.walletService = walletService;
   }
 
   /**
@@ -63,6 +67,7 @@ public class AgentService {
                 passwordEncoder.encode(rawPassword)));
     auditService.record(
         admin.getId(), AuditAction.AGENT_CREATED, "Agent", agent.getId(), "Agent account created");
+    walletService.createWalletForAgent(agent.getId());
     return agent;
   }
 
