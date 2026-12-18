@@ -2,7 +2,9 @@ package com.paylink.paylink.Payment;
 
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
 import com.paylink.paylink.AccountsAndWallet.Accounts.repository.CustomerRepository; // CHECK path
+import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Hold;
 import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Wallet;
+import com.paylink.paylink.AccountsAndWallet.Wallet.exception.InsufficientFundsException;
 import com.paylink.paylink.AccountsAndWallet.Wallet.service.WalletService;
 import com.paylink.paylink.BillerCatalog.BillerCatalogService;
 import com.paylink.paylink.BillerCatalog.Service;
@@ -102,7 +104,7 @@ public class PaymentService {
     BillPayment payment =
         new BillPayment(
             record.getId(), req.amount(), fee, customer, wallet, req.billReference(), service);
-    String reason = processPayment(payment, recipientOf(record), NotificationChannel.SMS);
+    String reason = processPayment(payment, recipientOf(payment), NotificationChannel.SMS);
     sync(record, payment, reason);
     return record;
   }
@@ -138,15 +140,15 @@ public class PaymentService {
     Payment payment = toPayment(record);
     String reason = null;
     if ("success".equalsIgnoreCase(status)) {
-      // TODO: capture the wallet hold.
+      walletService.captureHold(holdOf(payment).getId());
       payment.complete();
-      publishCompleted(payment, recipientOf(record), NotificationChannel.SMS);
+      publishCompleted(payment, recipientOf(payment), NotificationChannel.SMS);
     } else if ("failed".equalsIgnoreCase(status)) {
-      // TODO: release the wallet hold.
+      walletService.releaseHold(holdOf(payment).getId());
       payment.fail();
       payment.refund();
       reason = "The biller reported that the payment failed";
-      publishFailed(payment, recipientOf(record), NotificationChannel.SMS);
+      publishFailed(payment, recipientOf(payment), NotificationChannel.SMS);
     } else {
       throw new IllegalArgumentException("Unknown callback status");
     }
@@ -188,16 +190,16 @@ public class PaymentService {
 
     switch (queryBiller(payment)) {
       case COMPLETED -> {
-        // TODO: capture the wallet hold.
+        walletService.captureHold(holdOf(payment).getId());
         payment.complete();
-        publishCompleted(payment, recipientOf(record), NotificationChannel.SMS);
+        publishCompleted(payment, recipientOf(payment), NotificationChannel.SMS);
       }
       case FAILED -> {
-        // TODO: release the wallet hold.
+        walletService.releaseHold(holdOf(payment).getId());
         payment.fail();
         payment.refund();
         reason = "The biller refused the payment";
-        publishFailed(payment, recipientOf(record), NotificationChannel.SMS);
+        publishFailed(payment, recipientOf(payment), NotificationChannel.SMS);
       }
       default -> {
         // still unknown: money stays held, never refunded automatically (D-2, D-8)
@@ -253,8 +255,15 @@ public class PaymentService {
       return "Rejected by fraud checks (payment limit, velocity or blocked account)";
     }
 
-    // TODO: wallet hold of totalAmount; if the balance is not enough: payment.reject(); return
-    // reason.
+    // US-12: the money is held before the biller is called.
+    try {
+      payment.setHold(
+          walletService.placeHold(
+              payment.getWallet().getId(), payment.getId(), payment.getTotalAmount()));
+    } catch (InsufficientFundsException e) {
+      payment.reject();
+      return "Insufficient wallet balance";
+    }
     payment.holdFunds();
     payment.submit();
 
@@ -263,12 +272,13 @@ public class PaymentService {
 
     switch (result.getStatus()) {
       case COMPLETED -> {
-        // TODO: capture the wallet hold, credit agent commission if it was an agent payment.
+        walletService.captureHold(holdOf(payment).getId());
+        // TODO: credit the agent commission (40% of the fee) if it was an agent payment.
         payment.complete();
         publishCompleted(payment, recipient, channel);
       }
       case FAILED -> {
-        // TODO: release the wallet hold (US-12).
+        walletService.releaseHold(holdOf(payment).getId());
         payment.fail();
         payment.refund();
         reason = "The biller refused the payment";
@@ -281,6 +291,14 @@ public class PaymentService {
   }
 
   // ===================== helpers =====================
+
+  // A payment rebuilt from the database has no hold in memory, so it is looked up by payment id.
+  private Hold holdOf(Payment payment) {
+    if (payment.getHold() == null) {
+      payment.setHold(walletService.getHoldByPaymentId(payment.getId()));
+    }
+    return payment.getHold();
+  }
 
   private void sync(PaymentRecord record, Payment payment, String reason) {
     String newStatus = statusOf(payment);
@@ -325,8 +343,8 @@ public class PaymentService {
     };
   }
 
-  private static String recipientOf(PaymentRecord r) {
-    return String.valueOf(r.getCustomerId()); // TODO: use the customer's phone number
+    private static String recipientOf(Payment payment) {
+    return payment.getInitiatedBy().getPhoneNumber();
   }
 
   // Rebuilds the payment object (with its state) from the stored row.

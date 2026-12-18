@@ -5,6 +5,7 @@ import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Wallet;
 import com.paylink.paylink.Payment.State.InitiatedState;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Hold;
 
 public abstract class Payment {
   private Long id;
@@ -12,7 +13,7 @@ public abstract class Payment {
   private BigDecimal fee;
   private BigDecimal totalAmount;
   private LocalDateTime createdAt;
-
+  private Hold hold;
   private PaymentState currentState;
   private Customer initiatedBy;
   private Wallet wallet;
@@ -90,5 +91,13 @@ public abstract class Payment {
 
   public Wallet getWallet() {
     return wallet;
+  }
+
+    public Hold getHold() {
+    return hold;
+  }
+
+  public void setHold(Hold hold) {
+    this.hold = hold;
   }
 }

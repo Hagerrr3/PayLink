@@ -33,13 +33,16 @@ import com.paylink.paylink.Payment.State.RejectedState;
 import com.paylink.paylink.Payment.State.SubmittedState;
 import com.paylink.paylink.Payment.State.UnknownState;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
-
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.times;
+import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Hold;
 class PaymentServiceTest {
 
   private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
@@ -65,7 +68,36 @@ class PaymentServiceTest {
     // a mock returns false by default, which would reject every payment
     when(fraudCheckService.validate(any(), any())).thenReturn(true);
   }
-
+  // A payment that was sent to the biller and is waiting for the TopUpNet callback.
+  private PaymentRecord waitingForCallback() {
+    PaymentRecord record =
+        new PaymentRecord(
+            1L,
+            10L,
+            "M1",
+            new BigDecimal("350.00"),
+            new BigDecimal("2.50"),
+            new BigDecimal("352.50"),
+            "key-1");
+    record.setStatus("SENT_TO_BILLER");
+    Service service =
+        new Service(
+            10L,
+            "Top up",
+            new BigDecimal("5"),
+            new BigDecimal("10000"),
+            List.of("phoneNumber"),
+            true);
+    Biller biller = new Biller(1L, "TopUpNet", "MOBILE", true, List.of(service), adapter);
+    when(catalog.findAll()).thenReturn(List.of(biller));
+    when(paymentRepository.findByIdForUpdate(any())).thenReturn(Optional.of(record));
+    Customer customer = mock(Customer.class);
+    when(customer.getPhoneNumber()).thenReturn("01012345678");
+    when(customerRepository.findById(any())).thenReturn(Optional.of(customer));
+    when(walletService.getByCustomerId(any())).thenReturn(mock(Wallet.class));
+    when(walletService.getHoldByPaymentId(any())).thenReturn(mock(Hold.class));
+    return record;
+  }
   private BillPayment newPayment(BillerAdapter billerAdapter) {
     Service service =
         new Service(
@@ -121,6 +153,7 @@ class PaymentServiceTest {
 
     assertInstanceOf(RefundedState.class, payment.getCurrentState());
     assertInstanceOf(PaymentFailedEvent.class, publishedEvent());
+    verify(walletService).releaseHold(any());
   }
 
   // Requirement: Hard Case 2 (FR-13 - ElectroCo takes 12 s to answer), US-13 (FR-13 - Timeout
@@ -210,5 +243,55 @@ class PaymentServiceTest {
 
     assertSame(original, result);
     verify(paymentRepository, never()).saveAndFlush(any());
+  }
+    // Requirement: Hard Case 6, US-15 (FR-14 - Async callbacks): TopUpNet may send the same
+  // callback twice; the second one is ignored (one capture, one notification).
+  @Test
+  void aDuplicateTopUpNetCallbackIsIgnored() {
+    PaymentRecord record = waitingForCallback();
+    String callback = "{\"paymentId\":5,\"status\":\"success\"}";
+
+    paymentService.handleCallback(callback);
+    assertDoesNotThrow(() -> paymentService.handleCallback(callback));
+
+    assertEquals("COMPLETED", record.getStatus());
+    verify(walletService, times(1)).captureHold(any());
+    verify(eventPublisher, times(1)).publishEvent(any(Object.class));
+  }
+    // Requirement: US-12 (FR-12), US-15 (FR-14): a "failed" callback releases the hold.
+  @Test
+  void aFailedTopUpNetCallbackReleasesTheHoldAndRefunds() {
+    PaymentRecord record = waitingForCallback();
+
+    paymentService.handleCallback("{\"paymentId\":5,\"status\":\"failed\"}");
+
+    assertEquals("REFUNDED", record.getStatus());
+    verify(walletService).releaseHold(any());
+    verify(walletService, never()).captureHold(any());
+  }
+    // Requirement: US-13 (FR-13), D-8: an Unknown payment is re-queried 1, 5 and 15 minutes after
+  // it became Unknown, and is never refunded automatically.
+  @Test
+  void anUnknownPaymentIsRequeriedAt1Then5Then15MinutesAndNeverRefunded() {
+    PaymentRecord record = waitingForCallback();
+    LocalDateTime firstRetry = LocalDateTime.of(2026, 1, 1, 12, 1); // 1 minute after Unknown
+    record.setStatus("UNKNOWN");
+    record.setRetryCount(0);
+    record.setNextRetryAt(firstRetry);
+    // the biller still cannot say (a mock returns null, which counts as Unknown)
+
+    paymentService.requeryUnknownPayment(5L);
+    assertEquals(1, record.getRetryCount());
+    assertEquals(firstRetry.plusMinutes(4), record.getNextRetryAt()); // 5 minutes after Unknown
+
+    paymentService.requeryUnknownPayment(5L);
+    assertEquals(2, record.getRetryCount());
+    assertEquals(firstRetry.plusMinutes(14), record.getNextRetryAt()); // 15 minutes after Unknown
+
+    paymentService.requeryUnknownPayment(5L);
+    assertEquals(3, record.getRetryCount()); // no more retries are scheduled
+    assertEquals("UNKNOWN", record.getStatus());
+    verify(walletService, never()).releaseHold(any());
+    verify(walletService, never()).captureHold(any());
   }
 }
