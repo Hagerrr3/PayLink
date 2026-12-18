@@ -2,7 +2,11 @@ package com.paylink.paylink.FeesAndCommissions.service;
 
 import com.paylink.paylink.FeesAndCommissions.exception.InvalidFeeRequestException;
 import com.paylink.paylink.FeesAndCommissions.model.FeePromotion;
-import com.paylink.paylink.FeesAndCommissions.model.ServiceType;
+import com.paylink.paylink.FeesAndCommissions.model.FeeRule;
+import com.paylink.paylink.FeesAndCommissions.model.FeeRuleStatus;
+import com.paylink.paylink.FeesAndCommissions.model.FeeType;
+import com.paylink.paylink.FeesAndCommissions.repository.FeeRuleRepository;
+import com.paylink.paylink.FeesAndCommissions.repository.PromotionRepository;
 import com.paylink.paylink.FeesAndCommissions.strategy.FeeStrategy;
 import com.paylink.paylink.FeesAndCommissions.strategy.FixedFeeStrategy;
 import com.paylink.paylink.FeesAndCommissions.strategy.PercentageWithMinimumFeeStrategy;
@@ -10,78 +14,86 @@ import com.paylink.paylink.FeesAndCommissions.strategy.TieredFeeStrategy;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
-import java.util.EnumMap;
-import java.util.Map;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
-/**
- * Entry point for fee calculation.
- *
- * A promotion is checked before the normal fee strategy. A matching promotion
- * makes the service fee zero for the selected biller and active time window.
- */
+@Service
 public class FeeCalculationService {
-  private static final BigDecimal ELECTRICITY_AND_WATER_FEE = new BigDecimal("2.50");
-  private static final BigDecimal MOBILE_PERCENTAGE = new BigDecimal("0.015");
-  private static final BigDecimal MOBILE_MINIMUM_FEE = new BigDecimal("1.00");
-  private static final BigDecimal INTERNET_THRESHOLD = new BigDecimal("200.00");
-  private static final BigDecimal INTERNET_FEE_UP_TO_THRESHOLD = new BigDecimal("2.00");
-  private static final BigDecimal INTERNET_FEE_ABOVE_THRESHOLD = new BigDecimal("4.00");
 
-  private final Map<ServiceType, FeeStrategy> strategies = new EnumMap<>(ServiceType.class);
+  private final FeeRuleRepository feeRuleRepository;
+  private final PromotionRepository promotionRepository;
 
-  public FeeCalculationService() {
-    FeeStrategy fixedFeeStrategy = new FixedFeeStrategy(ELECTRICITY_AND_WATER_FEE);
-
-    strategies.put(ServiceType.ELECTRICITY, fixedFeeStrategy);
-    strategies.put(ServiceType.WATER, fixedFeeStrategy);
-    strategies.put(
-        ServiceType.MOBILE_TOP_UP,
-        new PercentageWithMinimumFeeStrategy(MOBILE_PERCENTAGE, MOBILE_MINIMUM_FEE));
-    strategies.put(
-        ServiceType.INTERNET,
-        new TieredFeeStrategy(
-            INTERNET_THRESHOLD,
-            INTERNET_FEE_UP_TO_THRESHOLD,
-            INTERNET_FEE_ABOVE_THRESHOLD));
-  }
-
-  public BigDecimal calculateFee(ServiceType serviceType, BigDecimal amount) {
-    return calculateFee(serviceType, amount, null, null, LocalDateTime.now());
+  public FeeCalculationService(
+      FeeRuleRepository feeRuleRepository, PromotionRepository promotionRepository) {
+    this.feeRuleRepository = feeRuleRepository;
+    this.promotionRepository = promotionRepository;
   }
 
   public BigDecimal calculateFee(
-      ServiceType serviceType,
-      BigDecimal amount,
-      Long billerId,
-      FeePromotion promotion,
-      LocalDateTime calculationTime) {
+      Long serviceId, BigDecimal amount, Long billerId, LocalDateTime calculationTime) {
 
-    validateRequest(serviceType, amount, calculationTime);
+    validateRequest(serviceId, amount, calculationTime);
 
-    if (promotion != null && promotion.appliesTo(billerId, calculationTime)) {
-      return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+    FeeRule feeRule =
+        feeRuleRepository
+            .findByServiceIdAndStatus(serviceId, FeeRuleStatus.ACTIVE)
+            .orElseThrow(
+                () ->
+                    new InvalidFeeRequestException(
+                        "No active fee rule found for service: " + serviceId));
+
+    FeeStrategy strategy = createStrategy(feeRule);
+
+    BigDecimal fee = strategy.calculate(amount);
+
+    if (billerId != null) {
+      FeePromotion promotion =
+          promotionRepository
+              .findFirstByBillerIdAndStatusAndStartsAtLessThanEqualAndEndsAtGreaterThanEqualOrderByStartsAtDesc(
+                  billerId, "ACTIVE", calculationTime, calculationTime)
+              .orElse(null);
+
+      if (promotion != null) {
+        fee = promotion.applyDiscount(fee);
+      }
     }
 
-    FeeStrategy strategy = strategies.get(serviceType);
-    if (strategy == null) {
-      throw new InvalidFeeRequestException("No fee strategy configured for service: " + serviceType);
-    }
-
-    return strategy.calculate(amount).setScale(2, RoundingMode.HALF_UP);
+    return fee.setScale(2, RoundingMode.HALF_UP);
   }
 
-  private void validateRequest(
-      ServiceType serviceType, BigDecimal amount, LocalDateTime calculationTime) {
-    if (serviceType == null) {
-      throw new InvalidFeeRequestException("serviceType must not be null");
+  private FeeStrategy createStrategy(FeeRule feeRule) {
+    FeeType feeType = feeRule.getFeeType();
+
+    if (feeType == FeeType.FIXED) {
+      return new FixedFeeStrategy(feeRule.getFixedAmount());
     }
+
+    if (feeType == FeeType.PERCENTAGE) {
+      return new PercentageWithMinimumFeeStrategy(feeRule.getPercentage(), feeRule.getMinimumFee());
+    }
+
+    if (feeType == FeeType.TIERED) {
+      return new TieredFeeStrategy(
+          feeRule.getThresholdAmount(), feeRule.getFixedAmount(), feeRule.getUpperFixedAmount());
+    }
+
+    throw new InvalidFeeRequestException("Unsupported fee type: " + feeType);
+  }
+
+  private void validateRequest(Long serviceId, BigDecimal amount, LocalDateTime calculationTime) {
+
+    if (serviceId == null || serviceId <= 0) {
+      throw new InvalidFeeRequestException("serviceId must be positive");
+    }
+
     if (amount == null) {
       throw new InvalidFeeRequestException("amount must not be null");
     }
+
     if (amount.signum() <= 0) {
       throw new InvalidFeeRequestException("amount must be greater than zero");
     }
+
     Objects.requireNonNull(calculationTime, "calculationTime must not be null");
   }
 }

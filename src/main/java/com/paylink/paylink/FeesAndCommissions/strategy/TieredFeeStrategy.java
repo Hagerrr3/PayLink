@@ -10,9 +10,7 @@ public class TieredFeeStrategy implements FeeStrategy {
   private final BigDecimal feeAboveThreshold;
 
   public TieredFeeStrategy(
-      BigDecimal threshold,
-      BigDecimal feeAtOrBelowThreshold,
-      BigDecimal feeAboveThreshold) {
+      BigDecimal threshold, BigDecimal feeAtOrBelowThreshold, BigDecimal feeAboveThreshold) {
     this.threshold = Objects.requireNonNull(threshold, "threshold must not be null");
     this.feeAtOrBelowThreshold =
         Objects.requireNonNull(feeAtOrBelowThreshold, "feeAtOrBelowThreshold must not be null");
