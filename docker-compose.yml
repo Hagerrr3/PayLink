@@ -31,6 +31,11 @@ services:
       INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
       TZ: UTC
     ports: ["8080:8080"]
+  rabbitmq:
+      image: rabbitmq:4-management
+      ports:
+        - "5672:5672"
+        - "15672:15672"
 
 volumes:
   pgdata:

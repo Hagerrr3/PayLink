@@ -4,6 +4,7 @@ import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AccountNotFoundE
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.DuplicateAccountException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InsufficientRoleException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InvalidAccountStateException;
+import com.paylink.paylink.AccountsAndWallet.Wallet.exception.InsufficientFundsException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -23,7 +24,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
   }
 
-  @ExceptionHandler({DuplicateAccountException.class, InvalidAccountStateException.class})
+  @ExceptionHandler({
+    DuplicateAccountException.class,
+    InvalidAccountStateException.class,
+    InsufficientFundsException.class
+  })
   ProblemDetail conflict(RuntimeException ex) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
   }
