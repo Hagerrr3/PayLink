@@ -38,7 +38,7 @@ paylink:
     topupnet:
       url: http://localhost:8083
     jwt:
-      secret: ${JWT_SECRET}
+      secret: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
       expiration-ms: 3600000
 
 management:
