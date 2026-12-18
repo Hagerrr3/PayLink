@@ -1,6 +1,7 @@
 package com.paylink.paylink.AccountsAndWallet.Accounts.web;
 
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AccountNotFoundException;
+import com.paylink.paylink.AccountsAndWallet.Accounts.exception.AuthenticationFailedException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.DuplicateAccountException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InsufficientRoleException;
 import com.paylink.paylink.AccountsAndWallet.Accounts.exception.InvalidAccountStateException;
@@ -48,5 +49,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(IllegalArgumentException.class)
   ProblemDetail badRequest(IllegalArgumentException ex) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+  }
+
+  @ExceptionHandler(AuthenticationFailedException.class)
+  ProblemDetail unauthorized(AuthenticationFailedException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
   }
 }
