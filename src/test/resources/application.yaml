@@ -1,0 +1,4 @@
+paylink:
+  jwt:
+    secret: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+    expiration-ms: 3600000
