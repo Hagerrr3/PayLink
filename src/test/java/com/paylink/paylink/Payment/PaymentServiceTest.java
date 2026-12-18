@@ -1,19 +1,21 @@
 package com.paylink.paylink.Payment;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
 import com.paylink.paylink.AccountsAndWallet.Accounts.repository.CustomerRepository;
+import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Hold;
 import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Wallet;
 import com.paylink.paylink.AccountsAndWallet.Wallet.service.WalletService;
 import com.paylink.paylink.BillerCatalog.Biller;
@@ -43,9 +45,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.times;
-import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Hold;
+
 class PaymentServiceTest {
 
   private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
@@ -69,12 +69,13 @@ class PaymentServiceTest {
             fraudCheckService,
             paymentRepository,
             customerRepository,
-            feeCalculationService, 
+            feeCalculationService,
             commissionService);
     // a mock returns false by default, which would reject every payment
     when(fraudCheckService.validate(any(), any())).thenReturn(true);
     when(walletService.placeHold(any(), any(), any())).thenReturn(mock(Hold.class));
   }
+
   // A payment that was sent to the biller and is waiting for the TopUpNet callback.
   private PaymentRecord waitingForCallback() {
     PaymentRecord record =
@@ -105,6 +106,7 @@ class PaymentServiceTest {
     when(walletService.getHoldByPaymentId(any())).thenReturn(mock(Hold.class));
     return record;
   }
+
   private BillPayment newPayment(BillerAdapter billerAdapter) {
     Service service =
         new Service(
@@ -240,16 +242,24 @@ class PaymentServiceTest {
   void theSameIdempotencyKeyReturnsTheOriginalPaymentAndSavesNothingNew() {
     PaymentRecord original =
         new PaymentRecord(
-            1L, 10L, "M1", new BigDecimal("100"), BigDecimal.ZERO, new BigDecimal("100"), "key-1");
+            1L,
+            10L,
+            "M1",
+            new BigDecimal("350.00"),
+            BigDecimal.ZERO,
+            new BigDecimal("350.00"),
+            "key-1");
     when(paymentRepository.findByCustomerIdAndIdempotencyKey(1L, "key-1"))
         .thenReturn(Optional.of(original));
 
     PaymentRecord result =
         paymentService.pay(
-            "key-1", new PaymentController.PayRequest(1L, 1L, 10L, "M1", new BigDecimal("100"), null));
+            "key-1",
+            new PaymentController.PayRequest(1L, 1L, 10L, "M1", new BigDecimal("350"), null));
     verify(paymentRepository, never()).saveAndFlush(any());
   }
-    // Requirement: Hard Case 6, US-15 (FR-14 - Async callbacks): TopUpNet may send the same
+
+  // Requirement: Hard Case 6, US-15 (FR-14 - Async callbacks): TopUpNet may send the same
   // callback twice; the second one is ignored (one capture, one notification).
   @Test
   void aDuplicateTopUpNetCallbackIsIgnored() {
@@ -263,7 +273,8 @@ class PaymentServiceTest {
     verify(walletService, times(1)).captureHold(any());
     verify(eventPublisher, times(1)).publishEvent(any(Object.class));
   }
-    // Requirement: US-12 (FR-12), US-15 (FR-14): a "failed" callback releases the hold.
+
+  // Requirement: US-12 (FR-12), US-15 (FR-14): a "failed" callback releases the hold.
   @Test
   void aFailedTopUpNetCallbackReleasesTheHoldAndRefunds() {
     PaymentRecord record = waitingForCallback();
@@ -274,7 +285,8 @@ class PaymentServiceTest {
     verify(walletService).releaseHold(any());
     verify(walletService, never()).captureHold(any());
   }
-    // Requirement: US-13 (FR-13), D-8: an Unknown payment is re-queried 1, 5 and 15 minutes after
+
+  // Requirement: US-13 (FR-13), D-8: an Unknown payment is re-queried 1, 5 and 15 minutes after
   // it became Unknown, and is never refunded automatically.
   @Test
   void anUnknownPaymentIsRequeriedAt1Then5Then15MinutesAndNeverRefunded() {
@@ -299,7 +311,8 @@ class PaymentServiceTest {
     verify(walletService, never()).releaseHold(any());
     verify(walletService, never()).captureHold(any());
   }
-    // Requirement: FR-16, US-20 (fees): the fee comes from the fee calculator, not a fixed number.
+
+  // Requirement: FR-16, US-20 (fees): the fee comes from the fee calculator, not a fixed number.
   @Test
   void theFeeIsCalculatedForTheServiceAndTheAmount() {
     waitingForCallback(); // sets up the catalog, customer and wallet mocks
@@ -310,47 +323,53 @@ class PaymentServiceTest {
     PaymentRecord saved =
         paymentService.pay(
             "key-9",
-            new PaymentController.PayRequest(1L, 1L, 10L, "M1", new BigDecimal("100"), null));
+            new PaymentController.PayRequest(1L, 1L, 10L, "M1", new BigDecimal("350.00"), null));
 
     verify(feeCalculationService)
         .calculateFee(eq(10L), eq(new BigDecimal("350.00")), eq(1L), any());
     assertEquals(0, new BigDecimal("2.50").compareTo(saved.getFee()));
   }
+
   // Requirement: US-21 (FR-17 - Agent payment: 40% of the fee is credited as commission when the
-// payment completes)
-@Test
-void aCompletedAgentPaymentCreditsTheCommission() {
-  stubStoredPayment("SENT_TO_BILLER", 5L);
+  // payment completes)
+  @Test
+  void aCompletedAgentPaymentCreditsTheCommission() {
+    stubStoredPayment("SENT_TO_BILLER", 5L);
 
-  paymentService.handleCallback("{\"paymentId\":1,\"status\":\"success\"}");
+    paymentService.handleCallback("{\"paymentId\":1,\"status\":\"success\"}");
 
-  verify(commissionService)
-      .calculateAndCreditCommission(eq(5L), any(), eq(new BigDecimal("2.50")));
-}
+    verify(commissionService)
+        .calculateAndCreditCommission(eq(5L), any(), eq(new BigDecimal("2.50")));
+  }
 
-// Requirement: US-21 (FR-17 - when the payment fails, no commission is credited)
-@Test
-void aFailedAgentPaymentCreditsNoCommission() {
-  stubStoredPayment("SENT_TO_BILLER", 5L);
+  // Requirement: US-21 (FR-17 - when the payment fails, no commission is credited)
+  @Test
+  void aFailedAgentPaymentCreditsNoCommission() {
+    stubStoredPayment("SENT_TO_BILLER", 5L);
 
-  paymentService.handleCallback("{\"paymentId\":1,\"status\":\"failed\"}");
+    paymentService.handleCallback("{\"paymentId\":1,\"status\":\"failed\"}");
 
-  verify(commissionService, never()).calculateAndCreditCommission(any(), any(), any());
-}
+    verify(commissionService, never()).calculateAndCreditCommission(any(), any(), any());
+  }
 
-private void stubStoredPayment(String status, Long agentId) {
-  PaymentRecord record =
-      new PaymentRecord(
-          1L, 1L, "METER-1", new BigDecimal("350.00"), new BigDecimal("2.50"),
-          new BigDecimal("352.50"), "key-1");
-  record.setStatus(status);
-  record.setAgentId(agentId);
+  private void stubStoredPayment(String status, Long agentId) {
+    PaymentRecord record =
+        new PaymentRecord(
+            1L,
+            1L,
+            "METER-1",
+            new BigDecimal("350.00"),
+            new BigDecimal("2.50"),
+            new BigDecimal("352.50"),
+            "key-1");
+    record.setStatus(status);
+    record.setAgentId(agentId);
 
-  BillPayment template = newPayment(adapter); // gives a service (id 1) that belongs to a biller
-  when(paymentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(record));
-  when(customerRepository.findById(1L)).thenReturn(Optional.of(mock(Customer.class)));
-  when(walletService.getByCustomerId(1L)).thenReturn(mock(Wallet.class));
-  when(walletService.getHoldByPaymentId(any())).thenReturn(mock(Hold.class));
-  when(catalog.findAll()).thenReturn(List.of(template.getService().getBiller()));
-}
+    BillPayment template = newPayment(adapter); // gives a service (id 1) that belongs to a biller
+    when(paymentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(record));
+    when(customerRepository.findById(1L)).thenReturn(Optional.of(mock(Customer.class)));
+    when(walletService.getByCustomerId(1L)).thenReturn(mock(Wallet.class));
+    when(walletService.getHoldByPaymentId(any())).thenReturn(mock(Hold.class));
+    when(catalog.findAll()).thenReturn(List.of(template.getService().getBiller()));
+  }
 }

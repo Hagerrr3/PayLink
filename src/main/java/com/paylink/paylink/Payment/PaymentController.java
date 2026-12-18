@@ -103,7 +103,9 @@ public class PaymentController {
           "Body like {\"paymentId\":5,\"status\":\"success\"} or \"failed\". A duplicate callback"
               + " for a payment that is already finished is ignored.")
   @ApiResponses({
-    @ApiResponse(responseCode = "200", description = "Callback accepted, or ignored as a duplicate"),
+    @ApiResponse(
+        responseCode = "200",
+        description = "Callback accepted, or ignored as a duplicate"),
     @ApiResponse(responseCode = "400", description = "Invalid callback body or status"),
     @ApiResponse(responseCode = "404", description = "Payment not found")
   })

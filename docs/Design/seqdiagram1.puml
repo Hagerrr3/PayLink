@@ -6,149 +6,175 @@ skinparam sequenceMessageAlign center
 skinparam responseMessageBelowArrow true
 skinparam participantPadding 15
 skinparam NoteBackgroundColor #FFF8DC
+
 actor Customer
 participant "PayLink UI" as UI
+participant "Biller Controller" as BC
 participant "Payment Controller" as Controller
 participant "Payment Service" as Service
+participant "Bill Inquiry Service" as Inquiry
+participant "Biller Catalog Service" as Catalog
 participant "Fee Calculator" as Fee
+participant "Payment Repository" as Repo
 participant "Fraud Check Service" as Fraud
-participant "Wallet" as Wallet
+participant "Wallet Service" as Wallet
 participant "Biller Adapter" as Adapter
 participant "Biller System" as Biller
+participant "Commission Service" as Comm
 participant "Notification Service" as Notify
-note over Service, Fraud
-  **Assumptions** (class diagram not supplied):
-  - Payment Service coordinates the whole workflow.
-  - Fraud Check Service exists as a separate service.
-  - Biller Adapter is the only integration boundary to external billers.
-  - Operation names are illustrative and must be aligned with the class diagram.
+
+note over Service, Adapter
+  Operation names follow the PayLink class diagram.
+  Payment states: Initiated, FundsHeld, SentToBiller,
+  Completed, Failed, Unknown, Rejected, Refunded.
+  Limits are checked on the bill amount, without the fee.
 end note
+
 == Bill Inquiry ==
-Customer -> UI : Select biller and enter bill reference
-activate UI
-UI -> Controller : inquireBill(billerId, billReference)
-activate Controller
-Controller -> Service : getBillDetails(billerId, billReference)
-activate Service
-Service -> Adapter : fetchBillDetails(billerId, billReference)
-activate Adapter
-Adapter -> Biller : billInquiryRequest(billReference)
-activate Biller
-Biller --> Adapter : billInquiryResponse
-deactivate Biller
-alt Bill inquiry failure
-    Adapter --> Service : BillInquiryFailed(reason)
-    deactivate Adapter
-    Service --> Controller : inquiryError(reason)
-    Controller --> UI : inquiryError(reason)
-    UI --> Customer : Show error (invalid reference or biller unavailable)
-    deactivate Service
-    deactivate Controller
-    deactivate UI
-else Bill inquiry successful
-    Adapter --> Service : BillDetails(amount, dueDate)
-    deactivate Adapter
+Customer -> UI : Select biller/service and enter bill reference
+UI -> BC : GET /api/billers/{billerId}/services/{serviceId}/inquiry
+BC -> Inquiry : inquireBill(billerId, serviceId, reference)
+Inquiry -> Catalog : getPayableService(billerId, serviceId)
 
-    == Fee Calculation ==
-    Service -> Fee : calculateFee(billerId, billAmount)
-    activate Fee
-    Fee --> Service : serviceFee
-    deactivate Fee
-    Service --> Controller : billSummary(billAmount, serviceFee, totalAmount)
-    deactivate Service
-    Controller --> UI : billSummary
-    deactivate Controller
-    UI --> Customer : Display bill summary (amount, fee, total)
+alt Biller or service disabled, or not found
+    Catalog --> Inquiry : error(reason)
+    Inquiry --> BC : error(reason)
+    BC --> UI : error (409 disabled / 404 not found)
+    UI --> Customer : Show the reason
+else Biller and service payable
+    Inquiry -> Adapter : inquire(reference)
+    Adapter -> Biller : billInquiryRequest(reference)
+    Biller --> Adapter : billInquiryResponse
 
-    == Payment Request and Validation ==
-    Customer -> UI : Confirm payment
-    UI -> Controller : payBill(customerId, billerId, billReference, totalAmount)
-    activate Controller
-    Controller -> Service : processPayment(paymentRequest)
-    activate Service
-    Service -> Service : validatePayment(paymentRequest)
-    Service -> Fraud : validateTransaction(paymentRequest)
-    activate Fraud
-    Fraud --> Service : fraudCheckResult
-    deactivate Fraud
+    alt Bill inquiry failure
+        Adapter --> Inquiry : error(reason)
+        Inquiry --> BC : error(reason)
+        BC --> UI : error(reason)
+        UI --> Customer : Show error (invalid reference or biller unavailable)
+    else Bill inquiry successful
+        Adapter --> Inquiry : billAmount
+        Inquiry --> BC : billAmount
+        BC --> UI : amount
+        UI --> Customer : Display the bill amount
 
-    alt Fraud validation rejected
-        Service -> Service : updatePaymentStatus(REJECTED)
-        Service --> Controller : paymentResult(REJECTED)
-        Controller --> UI : paymentResult(REJECTED)
-        UI --> Customer : Show payment rejected
-        Service ->> Notify : sendNotification(customerId, REJECTED)
-        activate Notify
-        Notify -->> Customer : Payment rejected notification
-        deactivate Notify
-    else Fraud validation approved
+        == Payment Request ==
+        Customer -> UI : Confirm payment
+        UI -> Controller : POST /api/payments (Idempotency-Key header)
+        Controller -> Service : pay(idempotencyKey, request)
 
-        == Wallet Balance Check ==
-        Service -> Wallet : checkAvailableBalance(customerId, totalAmount)
-        activate Wallet
-        Wallet --> Service : balanceCheckResult
-        deactivate Wallet
+        == Idempotency Check ==
+        Service -> Repo : findByCustomerIdAndIdempotencyKey(customerId, key)
+        Repo --> Service : existing payment or none
 
-        alt Insufficient wallet balance
-            Service -> Service : updatePaymentStatus(FAILED)
-            Service --> Controller : paymentResult(FAILED, INSUFFICIENT_BALANCE)
-            Controller --> UI : paymentResult(FAILED, INSUFFICIENT_BALANCE)
-            UI --> Customer : Show insufficient balance message
-            Service ->> Notify : sendNotification(customerId, FAILED)
-            activate Notify
-            Notify -->> Customer : Insufficient balance notification
-            deactivate Notify
-        else Sufficient wallet balance
+        alt Duplicate request
+            Service --> Controller : the original payment
+            Controller --> UI : paymentResult(original status)
+            UI --> Customer : Show original result (no second charge)
+        else New request
+            Service -> Fee : calculateFee(service, billAmount)
+            note right of Fee : Wired when the FeeCalculator is finished
+            Fee --> Service : serviceFee
+            Service -> Repo : saveAndFlush(payment record) [INITIATED]
+            note right of Repo
+              The unique (customerId, idempotencyKey) constraint
+              stops two identical requests at the same moment.
+            end note
 
-            == Fund Reservation ==
-            Service -> Wallet : reserveFunds(customerId, totalAmount)
-            activate Wallet
-            Wallet --> Service : reservationId
-            deactivate Wallet
-            Service -> Service : updatePaymentStatus(PROCESSING)
+            == Biller and Amount Checks ==
+            Service -> Catalog : getPayableService(billerId, serviceId)
+            alt Biller or service disabled, or amount outside min and max
+                Service -> Service : reject() [REJECTED]
+                Service -> Repo : save(status, reason)
+                Service --> Controller : paymentResult(REJECTED, reason)
+                Controller --> UI : paymentResult(REJECTED, reason)
+                UI --> Customer : Show payment rejected with reason
+            else Payable
 
-            == Biller Payment ==
-            Service -> Adapter : submitPayment(billerId, billReference, billAmount)
-            activate Adapter
-            Adapter -> Biller : paymentRequest(billReference, billAmount)
-            activate Biller
-            Biller --> Adapter : paymentResponse
-            deactivate Biller
-            Adapter --> Service : billerPaymentResult
-            deactivate Adapter
+                == Fraud Checks ==
+                Service -> Fraud : validate(customer, billAmount)
+                note right of Fraud : Chain: account block, velocity, daily limit
+                Fraud --> Service : fraudCheckResult
 
-            alt Successful bill payment (biller accepted)
-                Service -> Wallet : captureFunds(reservationId)
-                activate Wallet
-                Wallet --> Service : captureConfirmed
-                deactivate Wallet
-                Service -> Service : updatePaymentStatus(COMPLETED)
-                Service --> Controller : paymentResult(COMPLETED, receiptNo)
-                Controller --> UI : paymentResult(COMPLETED, receiptNo)
-                UI --> Customer : Show payment success and receipt
-                Service ->> Notify : sendNotification(customerId, COMPLETED)
-                activate Notify
-                Notify -->> Customer : Payment successful notification
-                deactivate Notify
-            else Failed bill payment (biller rejected)
-                Service -> Wallet : releaseFunds(reservationId)
-                activate Wallet
-                Wallet --> Service : releaseConfirmed
-                deactivate Wallet
-                Service -> Service : updatePaymentStatus(FAILED)
-                Service --> Controller : paymentResult(FAILED, billerReason)
-                Controller --> UI : paymentResult(FAILED, billerReason)
-                UI --> Customer : Show payment failed (funds released)
-                Service ->> Notify : sendNotification(customerId, FAILED)
-                activate Notify
-                Notify -->> Customer : Payment failed notification
-                deactivate Notify
+                alt Fraud check failed
+                    Service -> Service : reject() [REJECTED]
+                    Service -> Repo : save(status, reason)
+                    Service --> Controller : paymentResult(REJECTED, reason)
+                    Controller --> UI : paymentResult(REJECTED, reason)
+                    UI --> Customer : Show payment rejected with reason
+                else Fraud checks passed
+
+                    == Hold Funds ==
+                    Service -> Wallet : placeHold(walletId, paymentId, totalAmount)
+                    Wallet --> Service : hold or insufficientFunds
+
+                    alt Insufficient funds
+                        Service -> Service : reject() [REJECTED]
+                        Service -> Repo : save(status, reason)
+                        Service --> Controller : paymentResult(REJECTED, insufficient balance)
+                        Controller --> UI : paymentResult(REJECTED, insufficient balance)
+                        UI --> Customer : Show insufficient balance message
+                    else Funds held
+                        Service -> Service : holdFunds() [FUNDS_HELD]
+
+                        == Biller Payment ==
+                        Service -> Service : submit() [SENT_TO_BILLER]
+                        Service -> Adapter : submit(paymentId, amount)
+                        Adapter -> Biller : paymentRequest(reference, billAmount)
+
+                        alt Biller confirms
+                            Biller --> Adapter : paid
+                            Adapter --> Service : SubmissionResult(COMPLETED, receiptNo)
+                            Service -> Wallet : captureHold(holdId)
+                            Wallet --> Service : captureConfirmed
+                            Service -> Service : complete() [COMPLETED]
+                            opt Payment made by an agent
+                                Service -> Comm : calculate and credit the agent commission
+                                note right of Comm : Not wired into PaymentService yet
+                            end
+                            Service ->> Notify : PaymentCompletedEvent
+                            Notify -->> Customer : SMS (retried if it fails)
+                            Service -> Repo : save(status COMPLETED)
+                            Service --> Controller : paymentResult(COMPLETED)
+                            Controller --> UI : paymentResult(COMPLETED)
+                            UI --> Customer : Show payment success
+                        else Biller refuses
+                            Biller --> Adapter : refused(errorCode)
+                            Adapter --> Service : SubmissionResult(FAILED)
+                            ref over Service, Wallet : Refund a Failed Payment\n(release hold, state becomes REFUNDED)
+                            Service ->> Notify : PaymentFailedEvent
+                            Notify -->> Customer : SMS with reason
+                            Service -> Repo : save(status REFUNDED, reason)
+                            Service --> Controller : paymentResult(REFUNDED, reason)
+                            Controller --> UI : paymentResult(REFUNDED, reason)
+                            UI --> Customer : Show payment failed with reason (funds returned)
+                        else Asynchronous biller (TopUpNet) accepts
+                            Adapter --> Service : SubmissionResult(PENDING)
+                            Service -> Repo : save(status SENT_TO_BILLER)
+                            Service --> Controller : paymentResult(SENT_TO_BILLER)
+                            Controller --> UI : paymentResult(SENT_TO_BILLER)
+                            UI --> Customer : Your payment is being processed
+                            note over Service, Biller
+                              The biller calls back later (POST /callbacks/topupnet).
+                              handleCallback captures or releases the hold.
+                              A duplicate callback is ignored.
+                            end note
+                        else No answer within 10 seconds
+                            Adapter --> Service : SubmissionResult(UNKNOWN)
+                            Service -> Service : markUnknown() [UNKNOWN]
+                            note right of Service
+                              Funds stay held. No automatic refund.
+                              Re-query after 1, 5 and 15 minutes,
+                              then wait for reconciliation.
+                            end note
+                            Service -> Repo : save(status UNKNOWN, nextRetryAt)
+                            Service --> Controller : paymentResult(UNKNOWN)
+                            Controller --> UI : paymentResult(UNKNOWN)
+                            UI --> Customer : Your payment is being processed
+                        end
+                    end
+                end
             end
         end
     end
-    deactivate Service
-    deactivate Controller
-    deactivate UI
 end
-
 @enduml

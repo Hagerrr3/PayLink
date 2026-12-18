@@ -1,11 +1,11 @@
 package com.paylink.paylink.Payment;
 
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
+import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Hold;
 import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Wallet;
 import com.paylink.paylink.Payment.State.InitiatedState;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Hold;
 
 public abstract class Payment {
   private Long id;
@@ -93,7 +93,7 @@ public abstract class Payment {
     return wallet;
   }
 
-    public Hold getHold() {
+  public Hold getHold() {
     return hold;
   }
 

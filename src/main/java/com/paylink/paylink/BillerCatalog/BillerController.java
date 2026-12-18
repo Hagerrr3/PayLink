@@ -22,9 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(
-    name = "Billers",
-    description = "Browse and manage billers, and look up a bill before paying")
+@Tag(name = "Billers", description = "Browse and manage billers, and look up a bill before paying")
 @RestController
 @RequestMapping("/api/billers")
 public class BillerController {
@@ -72,8 +70,7 @@ public class BillerController {
       @Schema(description = "Picks the integration: ELECTROCO, AQUACO or TOPUPNET")
           String adapterCode,
       List<ServiceRequest> services,
-      @Schema(description = "The admin making the change (written to the audit log)")
-          Long adminId,
+      @Schema(description = "The admin making the change (written to the audit log)") Long adminId,
       @Schema(description = "Why the change is made (written to the audit log)") String reason) {}
 
   // ---- US-7: customers browse the billers they can pay (disabled ones are not shown) ----
@@ -100,7 +97,8 @@ public class BillerController {
 
   @Operation(
       summary = "Add a biller with its services, required fields and min and max amounts (US-6)",
-      description = "A new biller using an existing integration needs no code change (hard case 8).")
+      description =
+          "A new biller using an existing integration needs no code change (hard case 8).")
   @ApiResponses({
     @ApiResponse(responseCode = "201", description = "Biller added"),
     @ApiResponse(
@@ -174,7 +172,8 @@ public class BillerController {
     @ApiResponse(responseCode = "200", description = "Bill amount"),
     @ApiResponse(
         responseCode = "400",
-        description = "Reference missing, or the biller has no live inquiry (for example TopUpNet)"),
+        description =
+            "Reference missing, or the biller has no live inquiry (for example TopUpNet)"),
     @ApiResponse(responseCode = "404", description = "Biller or service not found"),
     @ApiResponse(responseCode = "409", description = "Biller or service is disabled")
   })
