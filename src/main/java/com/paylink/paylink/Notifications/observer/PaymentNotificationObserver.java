@@ -2,7 +2,7 @@ package com.paylink.paylink.Notifications.observer;
 
 import com.paylink.paylink.Notifications.events.PaymentCompletedEvent;
 import com.paylink.paylink.Notifications.events.PaymentFailedEvent;
-import com.paylink.paylink.Notifications.service.NotificationService;
+import com.paylink.paylink.Notifications.messaging.NotificationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -10,19 +10,19 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 public class PaymentNotificationObserver {
 
-  private final NotificationService notificationService;
+  private final NotificationEventPublisher eventPublisher;
 
-  public PaymentNotificationObserver(NotificationService notificationService) {
-    this.notificationService = notificationService;
+  public PaymentNotificationObserver(NotificationEventPublisher eventPublisher) {
+    this.eventPublisher = eventPublisher;
   }
 
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   public void onPaymentCompleted(PaymentCompletedEvent event) {
-    notificationService.createAndSend(event.recipient(), event.message(), event.channel());
+    eventPublisher.publish(event);
   }
 
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   public void onPaymentFailed(PaymentFailedEvent event) {
-    notificationService.createAndSend(event.recipient(), event.message(), event.channel());
+    eventPublisher.publish(event);
   }
 }

@@ -1,5 +1,6 @@
 package com.paylink.paylink.AccountsAndWallet.Wallet.domain;
 
+import com.paylink.paylink.AccountsAndWallet.Wallet.exception.InsufficientFundsException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -73,13 +74,47 @@ public class Wallet {
 
   /** Class diagram: Wallet.deposit(amount). Adds money to the available balance. */
   public void deposit(BigDecimal amount) {
+    requireValidAmount(amount);
+    this.availableBalance = this.availableBalance.add(amount).setScale(2);
+  }
+
+  /**
+   * Class diagram: Wallet.placeHold(amount). Reserves money for a payment: available goes down,
+   * held goes up.
+   */
+  public Hold placeHold(Long paymentId, BigDecimal amount) {
+    requireValidAmount(amount);
+    if (availableBalance.compareTo(amount) < 0) {
+      throw new InsufficientFundsException(
+          "Available balance " + availableBalance + " is below the amount to hold " + amount);
+    }
+    this.availableBalance = this.availableBalance.subtract(amount).setScale(2);
+    this.heldBalance = this.heldBalance.add(amount).setScale(2);
+    return new Hold(id, paymentId, amount.setScale(2));
+  }
+
+  /**
+   * Class diagram: Wallet.captureHold(hold). The held money leaves the wallet as a final charge.
+   */
+  public void captureHold(Hold hold) {
+    hold.capture();
+    this.heldBalance = this.heldBalance.subtract(hold.getAmount());
+  }
+
+  /** Class diagram: Wallet.releaseHold(hold). The held money returns to the available balance. */
+  public void releaseHold(Hold hold) {
+    hold.release();
+    this.heldBalance = this.heldBalance.subtract(hold.getAmount());
+    this.availableBalance = this.availableBalance.add(hold.getAmount());
+  }
+
+  private static void requireValidAmount(BigDecimal amount) {
     if (amount == null || amount.signum() <= 0) {
       throw new IllegalArgumentException("amount must be greater than zero");
     }
     if (amount.stripTrailingZeros().scale() > 2) {
       throw new IllegalArgumentException("amount must have at most 2 decimal places");
     }
-    this.availableBalance = this.availableBalance.add(amount).setScale(2);
   }
 
   public Long getId() {
