@@ -1,4 +1,3 @@
-
 package com.paylink.paylink.messaging;
 
 import static org.mockito.Mockito.verify;
@@ -17,47 +16,40 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class NotificationEventConsumerTest {
 
-    @Mock
-    private NotificationService notificationService;
+  @Mock private NotificationService notificationService;
 
-    private NotificationEventConsumer consumer;
+  private NotificationEventConsumer consumer;
 
-    @BeforeEach
-    void setUp() {
-        consumer = new NotificationEventConsumer(notificationService);
-    }
+  @BeforeEach
+  void setUp() {
+    consumer = new NotificationEventConsumer(notificationService);
+  }
 
-    @Test
-    void shouldSendNotificationWhenPaymentIsCompleted() {
-        PaymentCompletedEvent event =
-                new PaymentCompletedEvent(
-                        "PAY-101",
-                        "test@example.com",
-                        "Payment completed successfully.",
-                        NotificationChannel.EMAIL);
+  @Test
+  void shouldSendNotificationWhenPaymentIsCompleted() {
+    PaymentCompletedEvent event =
+        new PaymentCompletedEvent(
+            "PAY-101",
+            "test@example.com",
+            "Payment completed successfully.",
+            NotificationChannel.EMAIL);
 
-        consumer.handlePaymentCompleted(event);
+    consumer.handlePaymentCompleted(event);
 
-        verify(notificationService).createAndSend(
-                "test@example.com",
-                "Payment completed successfully.",
-                NotificationChannel.EMAIL);
-    }
+    verify(notificationService)
+        .createAndSend(
+            "test@example.com", "Payment completed successfully.", NotificationChannel.EMAIL);
+  }
 
-    @Test
-    void shouldSendNotificationWhenPaymentFails() {
-        PaymentFailedEvent event =
-                new PaymentFailedEvent(
-                        "PAY-102",
-                        "test@example.com",
-                        "Payment has failed.",
-                        NotificationChannel.EMAIL);
+  @Test
+  void shouldSendNotificationWhenPaymentFails() {
+    PaymentFailedEvent event =
+        new PaymentFailedEvent(
+            "PAY-102", "test@example.com", "Payment has failed.", NotificationChannel.EMAIL);
 
-        consumer.handlePaymentFailed(event);
+    consumer.handlePaymentFailed(event);
 
-        verify(notificationService).createAndSend(
-                "test@example.com",
-                "Payment has failed.",
-                NotificationChannel.EMAIL);
-    }
+    verify(notificationService)
+        .createAndSend("test@example.com", "Payment has failed.", NotificationChannel.EMAIL);
+  }
 }

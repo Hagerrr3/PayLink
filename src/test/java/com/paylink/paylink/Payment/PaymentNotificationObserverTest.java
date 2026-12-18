@@ -1,4 +1,3 @@
-
 package com.paylink.paylink.Payment;
 
 import static org.mockito.Mockito.verify;
@@ -17,43 +16,39 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class PaymentNotificationObserverTest {
 
-    @Mock
-    private NotificationEventPublisher eventPublisher;
+  @Mock private NotificationEventPublisher eventPublisher;
 
-    private PaymentNotificationObserver observer;
+  private PaymentNotificationObserver observer;
 
-    @BeforeEach
-    void setUp() {
-        observer = new PaymentNotificationObserver(eventPublisher);
-    }
+  @BeforeEach
+  void setUp() {
+    observer = new PaymentNotificationObserver(eventPublisher);
+  }
 
-    @Test
-    void shouldPublishEventWhenPaymentIsCompleted() {
+  @Test
+  void shouldPublishEventWhenPaymentIsCompleted() {
 
-        PaymentCompletedEvent event =
-                new PaymentCompletedEvent(
-                        "PAY-101",
-                        "test@example.com",
-                        "Payment completed successfully.",
-                        NotificationChannel.EMAIL);
+    PaymentCompletedEvent event =
+        new PaymentCompletedEvent(
+            "PAY-101",
+            "test@example.com",
+            "Payment completed successfully.",
+            NotificationChannel.EMAIL);
 
-        observer.onPaymentCompleted(event);
+    observer.onPaymentCompleted(event);
 
-        verify(eventPublisher).publish(event);
-    }
+    verify(eventPublisher).publish(event);
+  }
 
-    @Test
-    void shouldPublishEventWhenPaymentFails() {
+  @Test
+  void shouldPublishEventWhenPaymentFails() {
 
-        PaymentFailedEvent event =
-                new PaymentFailedEvent(
-                        "PAY-102",
-                        "test@example.com",
-                        "Payment has failed.",
-                        NotificationChannel.EMAIL);
+    PaymentFailedEvent event =
+        new PaymentFailedEvent(
+            "PAY-102", "test@example.com", "Payment has failed.", NotificationChannel.EMAIL);
 
-        observer.onPaymentFailed(event);
+    observer.onPaymentFailed(event);
 
-        verify(eventPublisher).publish(event);
-    }
+    verify(eventPublisher).publish(event);
+  }
 }
