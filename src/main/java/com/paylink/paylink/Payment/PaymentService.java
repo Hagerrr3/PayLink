@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
-
+import com.paylink.paylink.FeesAndCommissions.service.FeeCalculationService;
 @org.springframework.stereotype.Service
 @org.springframework.transaction.annotation.Transactional
 public class PaymentService {
@@ -41,7 +41,7 @@ public class PaymentService {
 
   // US-13: re-queries happen 1, 5 and 15 minutes after the payment became Unknown.
   private static final long[] RETRY_GAPS_MINUTES = {1, 4, 10};
-
+  private final FeeCalculationService feeCalculationService;
   private final ApplicationEventPublisher eventPublisher;
   private final BillerCatalogService catalog;
   private final WalletService walletService;
@@ -49,19 +49,21 @@ public class PaymentService {
   private final PaymentRepository paymentRepository;
   private final CustomerRepository customerRepository;
 
-  public PaymentService(
+    public PaymentService(
       ApplicationEventPublisher eventPublisher,
       BillerCatalogService catalog,
       WalletService walletService,
       FraudCheckService fraudCheckService,
       PaymentRepository paymentRepository,
-      CustomerRepository customerRepository) {
+      CustomerRepository customerRepository,
+      FeeCalculationService feeCalculationService) {
     this.eventPublisher = eventPublisher;
     this.catalog = catalog;
     this.walletService = walletService;
     this.fraudCheckService = fraudCheckService;
     this.paymentRepository = paymentRepository;
     this.customerRepository = customerRepository;
+    this.feeCalculationService = feeCalculationService;
   }
 
   // ===================== used by PaymentController =====================
@@ -86,8 +88,9 @@ public class PaymentService {
       throw new IllegalArgumentException("Service does not belong to this biller");
     }
     Wallet wallet = walletService.getByCustomerId(req.customerId());
-    BigDecimal fee = BigDecimal.ZERO; // TODO: call the FeeCalculator when it is finished
-
+    BigDecimal fee =
+        feeCalculationService.calculateFee(
+            service.getId(), req.amount(), service.getBiller().getId(), LocalDateTime.now());
     // The unique (customer_id, idempotency_key) constraint is the backstop if two identical
     // requests arrive at the same moment.
     PaymentRecord record =

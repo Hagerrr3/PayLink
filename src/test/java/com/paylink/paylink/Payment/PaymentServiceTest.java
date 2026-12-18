@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -23,6 +24,7 @@ import com.paylink.paylink.BillerIntegration.BillerAdapter;
 import com.paylink.paylink.BillerIntegration.ElectroCoAdapter;
 import com.paylink.paylink.BillerIntegration.SubmissionResult;
 import com.paylink.paylink.BillerIntegration.SubmissionResult.Status;
+import com.paylink.paylink.FeesAndCommissions.service.FeeCalculationService;
 import com.paylink.paylink.FraudChecks.FraudCheckService;
 import com.paylink.paylink.Notifications.events.PaymentCompletedEvent;
 import com.paylink.paylink.Notifications.events.PaymentFailedEvent;
@@ -47,7 +49,7 @@ class PaymentServiceTest {
 
   private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
   private final ElectroCoAdapter adapter = mock(ElectroCoAdapter.class);
-
+  private final FeeCalculationService feeCalculationService = mock(FeeCalculationService.class);
   private final BillerCatalogService catalog = mock(BillerCatalogService.class);
   private final WalletService walletService = mock(WalletService.class);
   private final FraudCheckService fraudCheckService = mock(FraudCheckService.class);
@@ -64,7 +66,8 @@ class PaymentServiceTest {
             walletService,
             fraudCheckService,
             paymentRepository,
-            customerRepository);
+            customerRepository,
+            feeCalculationService);
     // a mock returns false by default, which would reject every payment
     when(fraudCheckService.validate(any(), any())).thenReturn(true);
   }
@@ -293,5 +296,22 @@ class PaymentServiceTest {
     assertEquals("UNKNOWN", record.getStatus());
     verify(walletService, never()).releaseHold(any());
     verify(walletService, never()).captureHold(any());
+  }
+    // Requirement: FR-16, US-20 (fees): the fee comes from the fee calculator, not a fixed number.
+  @Test
+  void theFeeIsCalculatedForTheServiceAndTheAmount() {
+    waitingForCallback(); // sets up the catalog, customer and wallet mocks
+    when(feeCalculationService.calculateFee(any(), any(), any(), any()))
+        .thenReturn(new BigDecimal("2.50"));
+    when(paymentRepository.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+
+    PaymentRecord saved =
+        paymentService.pay(
+            "key-9",
+            new PaymentController.PayRequest(1L, 1L, 10L, "METER-1", new BigDecimal("350.00")));
+
+    verify(feeCalculationService)
+        .calculateFee(eq(10L), eq(new BigDecimal("350.00")), eq(1L), any());
+    assertEquals(0, new BigDecimal("2.50").compareTo(saved.getFee()));
   }
 }
