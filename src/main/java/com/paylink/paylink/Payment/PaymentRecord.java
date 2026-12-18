@@ -26,6 +26,9 @@ public class PaymentRecord {
   @Column(name = "customer_id", nullable = false)
   private Long customerId;
 
+  @Column(name = "agent_id")
+  private Long agentId;
+
   @Column(name = "service_id", nullable = false)
   private Long serviceId;
 
@@ -100,6 +103,10 @@ public class PaymentRecord {
     return customerId;
   }
 
+  public Long getAgentId() {
+    return agentId;
+  }
+
   public Long getServiceId() {
     return serviceId;
   }
@@ -146,6 +153,10 @@ public class PaymentRecord {
 
   public LocalDateTime getCompletedAt() {
     return completedAt;
+  }
+
+  public void setAgentId(Long agentId) {
+    this.agentId = agentId;
   }
 
   public void setStatus(String status) {

@@ -4,95 +4,243 @@ skinparam dpi 90
 skinparam defaultFontSize 11
 skinparam shadowing false
 skinparam linetype polyline
-' ===== USER AND WALLET =====
-package "User Management" {
+
+' ===== ACCOUNT MANAGEMENT (Person 1) =====
+package "Account Management" {
     enum VerificationLevel {
         BASIC
         VERIFIED
     }
+    enum AccountStatus {
+        ACTIVE
+        BLOCKED
+    }
+    enum StaffRole {
+        ADMIN
+        SUPPORT
+    }
 
-    class User {
+    class Customer {
         -id: Long
-        -name: String
+        -fullName: String
+        -phoneNumber: String
         -email: String
-        -phone: String
+        -passwordHash: String
         -verificationLevel: VerificationLevel
-        +updateProfile(): void
+        -status: AccountStatus
+        -blockedUntil: LocalDateTime
+        -createdAt: LocalDateTime
+        +updateProfile(fullName: String, phoneNumber: String, email: String): void
+        +upgradeToVerified(): void
+        +block(): void
+        +unblock(): void
+        +blockUntil(until: LocalDateTime): void
+        +isBlockedAt(now: LocalDateTime): boolean
     }
 
-    class CustomerRole
-    class AgentRole {
-        -agentCode: String
+    class Agent {
+        -id: Long
+        -fullName: String
+        -phoneNumber: String
+        -shopName: String
+        -shopAddress: String
+        -passwordHash: String
+        -status: AccountStatus
+        +block(): void
+        +unblock(): void
     }
 
-    User "1" *-- "0..1" CustomerRole
-    User "1" *-- "0..1" AgentRole
+    class StaffUser {
+        -id: Long
+        -fullName: String
+        -email: String
+        -passwordHash: String
+        -role: StaffRole
+        -status: AccountStatus
+        +hasRole(expected: StaffRole): boolean
+        +isActive(): boolean
+    }
+
+    class StaffAccessGuard {
+        +requireRole(staffId: Long, role: StaffRole): StaffUser
+    }
+
+    class CustomerService {
+        +register(...): Customer
+        +updateProfile(...): Customer
+        +upgradeVerification(customerId: Long): Customer
+        +blockCustomer(staffId: Long, customerId: Long, reason: String): Customer
+        +unblockCustomer(staffId: Long, customerId: Long, reason: String): Customer
+    }
+    class AgentService {
+        +createAgent(adminId: Long, ...): Agent
+        +blockAgent(staffId: Long, agentId: Long, reason: String): Agent
+        +unblockAgent(staffId: Long, agentId: Long, reason: String): Agent
+    }
+    class StaffService {
+        +createStaff(adminId: Long, ...): StaffUser
+        +ensureInitialAdmin(...): boolean
+    }
+
+    Customer --> VerificationLevel
+    Customer --> AccountStatus
+    Agent --> AccountStatus
+    StaffUser --> AccountStatus
+    StaffUser --> StaffRole
+    CustomerService --> StaffAccessGuard
+    AgentService --> StaffAccessGuard
+    StaffService --> StaffAccessGuard
+    StaffAccessGuard --> StaffUser
 }
 
+' ===== WALLET (Person 1) =====
 package "Wallet Management" {
+    enum WalletStatus
+    enum HoldStatus {
+        HELD
+        CONVERTED
+        RELEASED
+    }
+    enum LedgerEntryType
+    enum BalanceType {
+        AVAILABLE
+        HELD
+    }
+    enum ReferenceType
+    enum TopUpMethod
+    enum TopUpStatus
+
     class Wallet {
         -id: Long
+        -customerId: Long
+        -agentId: Long
         -availableBalance: BigDecimal
         -heldBalance: BigDecimal
-        -currency: String
+        -status: WalletStatus
+        -createdAt: LocalDateTime
         +deposit(amount: BigDecimal): void
-        +withdraw(amount: BigDecimal): void
-        +placeHold(amount: BigDecimal): Hold
+        +placeHold(paymentId: Long, amount: BigDecimal): Hold
         +captureHold(hold: Hold): void
         +releaseHold(hold: Hold): void
     }
 
     class Hold {
         -id: Long
+        -paymentId: Long
+        -walletId: Long
         -amount: BigDecimal
+        -status: HoldStatus
         -createdAt: LocalDateTime
-        -status: String
-        +capture(): void
-        +release(): void
+        -releasedAt: LocalDateTime
+        ~capture(): void
+        ~release(): void
     }
 
     class LedgerEntry {
         -id: Long
+        -walletId: Long
+        -entryType: LedgerEntryType
+        -balanceType: BalanceType
         -amount: BigDecimal
-        -type: String
-        -reference: String
+        -referenceType: ReferenceType
+        -referenceId: Long
+        -description: String
         -createdAt: LocalDateTime
     }
 
-    User "1" *-- "1" Wallet
+    class TopUp {
+        -id: Long
+        -walletId: Long
+        -agentId: Long
+        -amount: BigDecimal
+        -method: TopUpMethod
+        -transactionReference: String
+        -status: TopUpStatus
+        -createdAt: LocalDateTime
+    }
+
+    class WalletService {
+        +createWalletForCustomer(customerId: Long): Wallet
+        +createWalletForAgent(agentId: Long): Wallet
+        +getByCustomerId(customerId: Long): Wallet
+        +getByAgentId(agentId: Long): Wallet
+        +getHistory(walletId: Long): List<LedgerEntry>
+        +getHoldByPaymentId(paymentId: Long): Hold
+        +topUp(walletId: Long, amount: BigDecimal, method: TopUpMethod, agentId: Long): TopUp
+        +placeHold(walletId: Long, paymentId: Long, amount: BigDecimal): Hold
+        +captureHold(holdId: Long): void
+        +releaseHold(holdId: Long): void
+        +credit(walletId: Long, amount: BigDecimal, entryType: LedgerEntryType, referenceId: Long, reason: String): void
+    }
+
+    class WalletController
+
+    Customer "1" *-- "1" Wallet
+    Agent "1" *-- "1" Wallet
     Wallet "1" *-- "0..*" LedgerEntry
     Wallet "1" *-- "0..*" Hold
+    Wallet "1" -- "0..*" TopUp
+    TopUp "0..*" --> "0..1" Agent
+    Hold --> HoldStatus
+    Wallet --> WalletStatus
+    LedgerEntry --> LedgerEntryType
+    LedgerEntry --> BalanceType
+    LedgerEntry --> ReferenceType
+    TopUp --> TopUpMethod
+    TopUp --> TopUpStatus
+    WalletService --> Wallet
+    WalletController --> WalletService
+    CustomerService --> WalletService
+    AgentService --> WalletService
 }
 
-' ===== PAYMENT AND STATE PATTERN =====
+' ===== PAYMENT AND STATE PATTERN (Person 2) =====
 package "Payment Processing" {
     abstract class Payment {
         -id: Long
         -amount: BigDecimal
         -fee: BigDecimal
+        -totalAmount: BigDecimal
         -createdAt: LocalDateTime
+        -currentState: PaymentState
+        -initiatedBy: Customer
+        -wallet: Wallet
+        -hold: Hold
         +process(): void
         +changeState(state: PaymentState): void
+        +holdFunds(): void
+        +reject(): void
+        +submit(): void
+        +complete(): void
+        +fail(): void
+        +markUnknown(): void
+        +refund(): void
+        +getHold(): Hold
+        +setHold(hold: Hold): void
     }
 
     class BillPayment {
         -billReference: String
     }
 
-    class WalletTransfer {
-        -receiverWalletId: Long
-    }
-
-    class CashTransaction {
-        -agentId: Long
-    }
-
     Payment <|-- BillPayment
-    Payment <|-- WalletTransfer
-    Payment <|-- CashTransaction
+
+    class Refund {
+        -id: Long
+        -amount: BigDecimal
+        -reason: String
+        -status: String
+        -requestedAt: LocalDateTime
+    }
 
     interface PaymentState {
-        +handle(payment: Payment): void
+        +holdFunds(payment: Payment): void
+        +reject(payment: Payment): void
+        +submit(payment: Payment): void
+        +complete(payment: Payment): void
+        +fail(payment: Payment): void
+        +markUnknown(payment: Payment): void
+        +refund(payment: Payment): void
     }
 
     class InitiatedState
@@ -102,6 +250,7 @@ package "Payment Processing" {
     class FailedState
     class UnknownState
     class RefundedState
+    class RejectedState
 
     PaymentState <|.. InitiatedState
     PaymentState <|.. FundsHeldState
@@ -110,49 +259,141 @@ package "Payment Processing" {
     PaymentState <|.. FailedState
     PaymentState <|.. UnknownState
     PaymentState <|.. RefundedState
+    PaymentState <|.. RejectedState
+
+    class PaymentRecord {
+        -id: Long
+        -paymentReference: String
+        -customerId: Long
+        -agentId: Long
+        -serviceId: Long
+        -billReference: String
+        -idempotencyKey: String
+        -amount: BigDecimal
+        -fee: BigDecimal
+        -totalAmount: BigDecimal
+        -status: String
+        -reason: String
+        -retryCount: int
+        -nextRetryAt: LocalDateTime
+        -completedAt: LocalDateTime
+    }
+    interface PaymentRepository
+    class PaymentController {
+        +pay(idempotencyKey: String, request: PayRequest): PaymentResponse
+        +get(id: Long): PaymentResponse
+        +topUpNetCallback(body: String): ResponseEntity
+    }
 
     Payment "1" --> "1" PaymentState : currentState
     Payment "1" --> "0..1" Hold
-    Payment "0..*" --> "1" User : initiatedBy
+    Payment "0..*" --> "1" Customer : initiatedBy
+    Payment "0..*" --> "0..1" Agent : processedBy
     Payment "0..*" --> "1" Wallet
+    Refund "0..1" --> "1" Payment
+    PaymentRepository --> PaymentRecord
+    PaymentController --> PaymentService
 }
 
-' ===== BILLER INTEGRATION =====
-package "Biller Integration" {
+' ===== BILLER CATALOG (Person 2) =====
+package "Biller Catalog" {
     class Biller {
         -id: Long
         -name: String
         -category: String
-        -active: boolean
+        -integrationType: String
+        -status: String
+        +isActive(): boolean
+        +setActive(active: boolean): void
+        +setAdapter(adapter: BillerAdapter): void
     }
 
+    class Service {
+        -id: Long
+        -name: String
+        -minAmount: BigDecimal
+        -maxAmount: BigDecimal
+        -requiredFields: List<String>
+        -status: String
+        +isActive(): boolean
+        +setActive(active: boolean): void
+    }
+
+    interface BillerRepository
+
+    class BillerCatalogService {
+        +findAll(): List<Biller>
+        +findActive(): List<Biller>
+        +findById(id: Long): Biller
+        +add(biller: Biller, adminId: Long, reason: String): void
+        +update(biller: Biller, adminId: Long, reason: String): void
+        +disable(billerId: Long, adminId: Long, reason: String): void
+        +disableService(billerId: Long, serviceId: Long, adminId: Long, reason: String): void
+        +getPayableService(billerId: Long, serviceId: Long): Service
+    }
+
+    class BillInquiryService {
+        +inquireBill(billerId: Long, serviceId: Long, reference: String): BigDecimal
+        +inquireBill(biller: Biller, service: Service, reference: String): BigDecimal
+    }
+
+    class BillerController
+
+    Biller "1" *-- "1..*" Service
+    Service "0..*" --> "1" Biller : biller
+    BillPayment --> Service
+    BillerCatalogService --> BillerRepository
+    BillInquiryService --> BillerCatalogService
+    BillerController --> BillerCatalogService
+    BillerController --> BillInquiryService
+}
+
+' ===== BILLER INTEGRATION AND ADAPTER PATTERN (Person 2) =====
+package "Biller Integration" {
     interface BillInquiryProvider {
         +inquire(reference: String): BigDecimal
     }
 
     interface PaymentSubmissionProvider {
-        +submit(payment: Payment): String
+        +submit(paymentId: Long, amount: BigDecimal): SubmissionResult
     }
 
     interface AsyncCallbackProvider {
         +handleCallback(data: String): void
     }
 
-    interface BatchPaymentProvider {
-        +submitBatch(file: String): void
+    interface PaymentStatusProvider {
+        +queryStatus(paymentId: Long): SubmissionResult
+    }
+
+    class SubmissionResult {
+        -status: Status
+        -reference: String
+    }
+
+    enum Status {
+        COMPLETED
+        FAILED
+        UNKNOWN
+        PENDING
     }
 
     abstract class BillerAdapter
 
-    class ElectroCoAdapter
-    class AquaCoAdapter
-    class TopUpNetAdapter
-    class NetCoAdapter
+    class ElectroCoAdapter {
+        -baseUrl: String
+        -secret: String
+    }
+    class AquaCoAdapter {
+        -baseUrl: String
+    }
+    class TopUpNetAdapter {
+        -baseUrl: String
+    }
 
     BillerAdapter <|-- ElectroCoAdapter
     BillerAdapter <|-- AquaCoAdapter
     BillerAdapter <|-- TopUpNetAdapter
-    BillerAdapter <|-- NetCoAdapter
 
     BillInquiryProvider <|.. ElectroCoAdapter
     PaymentSubmissionProvider <|.. ElectroCoAdapter
@@ -163,14 +404,15 @@ package "Biller Integration" {
     PaymentSubmissionProvider <|.. TopUpNetAdapter
     AsyncCallbackProvider <|.. TopUpNetAdapter
 
-    BatchPaymentProvider <|.. NetCoAdapter
+    PaymentSubmissionProvider ..> SubmissionResult
+    SubmissionResult --> Status
 
-    Biller "1" -- "0..*" BillerAdapter
-    BillPayment --> Biller
+    Biller "1" --> "1" BillerAdapter : adapter
 }
 
 ' ===== FEES AND COMMISSION =====
 package "Fees and Commission" {
+    ' check against the code: the fee rule classes and FeeCalculator
     interface FeeRule {
         +calculate(amount: BigDecimal): BigDecimal
     }
@@ -191,7 +433,7 @@ package "Fees and Commission" {
     }
 
     class FeeCalculator {
-        +calculateFee(biller: Biller, amount: BigDecimal): BigDecimal
+        +calculateFee(service: Service, amount: BigDecimal): BigDecimal
     }
 
     class Promotion {
@@ -200,11 +442,16 @@ package "Fees and Commission" {
         -isActive: boolean
     }
 
+    ' check: add the method signatures from the code
+    interface CommissionRateProvider
+
+    class CommissionService
+
     class Commission {
+        -agentId: Long
+        -paymentId: Long
         -amount: BigDecimal
         -createdAt: LocalDateTime
-        +calculate(serviceFee: BigDecimal): BigDecimal
-        +credit(): void
     }
 
     FeeRule <|.. FixedFeeRule
@@ -213,76 +460,110 @@ package "Fees and Commission" {
 
     FeeCalculator --> FeeRule
     FeeCalculator --> Promotion
-    AgentRole "1" -- "0..*" Commission
-    Commission --> Payment
-    Commission --> LedgerEntry
+    Promotion "0..*" --> "1" Biller
+    CommissionService --> CommissionRateProvider
+    CommissionService --> Commission
+    CommissionService --> WalletService : credits the agent wallet
 }
 
-' ===== SECURITY AND IDEMPOTENCY =====
+' ===== SECURITY, FRAUD CHECKS (CHAIN OF RESPONSIBILITY) AND AUDIT =====
 package "Security" {
-    interface FraudChecker {
-        +check(user: User, amount: BigDecimal): boolean
+    abstract class FraudChecker {
+        -next: FraudChecker
+        +setNext(next: FraudChecker): FraudChecker
+        +check(customer: Customer, amount: BigDecimal): boolean
+        #isAllowed(customer: Customer, amount: BigDecimal): boolean
     }
 
-    class DailyLimitChecker
-    class VelocityChecker
     class AccountBlockChecker
+    class VelocityChecker
+    class DailyLimitChecker
 
     class FraudCheckService {
-        +validate(user: User, amount: BigDecimal): boolean
+        +validate(customer: Customer, amount: BigDecimal): boolean
     }
 
-    FraudChecker <|.. DailyLimitChecker
-    FraudChecker <|.. VelocityChecker
-    FraudChecker <|.. AccountBlockChecker
+    FraudChecker <|-- AccountBlockChecker
+    FraudChecker <|-- VelocityChecker
+    FraudChecker <|-- DailyLimitChecker
+    FraudChecker o-- FraudChecker : next
 
-    FraudCheckService --> FraudChecker
+    FraudCheckService --> AccountBlockChecker : first
+    FraudCheckService --> VelocityChecker
+    FraudCheckService --> DailyLimitChecker
 
-    class IdempotencyRecord {
-        -key: String
-        -requestHash: String
+    enum AuditActorType {
+        CUSTOMER
+        AGENT
+        STAFF
+        SYSTEM
+    }
+    enum AuditAction
+
+    class AuditLog {
+        -id: Long
+        -actorType: AuditActorType
+        -actorId: Long
+        -action: AuditAction
+        -entityType: String
+        -entityId: Long
+        -reason: String
+        -details: String
         -createdAt: LocalDateTime
     }
 
-    class IdempotencyService {
-        +checkDuplicate(key: String): boolean
-        +save(key: String): void
+    class AuditService {
+        +record(actorType: AuditActorType, actorId: Long, action: AuditAction, entityType: String, entityId: Long, reason: String, details: String): void
     }
 
-    IdempotencyService "1" *-- "0..*" IdempotencyRecord
+    AuditService --> AuditLog
+    AuditLog --> AuditActorType
+    AuditLog --> AuditAction
+    WalletService --> AuditService
+    CustomerService --> AuditService
+    AgentService --> AuditService
+    StaffService --> AuditService
+    BillerCatalogService --> AuditService
 }
 
-' ===== NOTIFICATIONS =====
+' ===== NOTIFICATIONS (Person 3: event-driven, Command-based) =====
 package "Notifications" {
-    interface NotificationProvider {
-        +send(message: String, recipient: String): boolean
-    }
+    ' check: add the provider method contract and the command class names from the code
+    interface NotificationProvider
 
     class SMSProvider
     class PushProvider
     class EmailProvider
 
     class Notification {
+        -channel: NotificationChannel
+        -recipient: String
         -message: String
+        -status: String
+        -attempts: int
         -sentAt: LocalDateTime
-        -retryCount: int
     }
 
+    class PaymentCompletedEvent
+    class PaymentFailedEvent
+
     class NotificationService {
-        +send(notification: Notification): void
-        +retry(notification: Notification): void
+        +createAndSend(...)
+        +resend(...)
     }
 
     NotificationProvider <|.. SMSProvider
     NotificationProvider <|.. PushProvider
     NotificationProvider <|.. EmailProvider
 
-    NotificationService --> NotificationProvider
+    NotificationService --> NotificationProvider : chosen by channel
     NotificationService "1" *-- "0..*" Notification
-    User "1" --> "0..*" Notification
+    NotificationService ..> PaymentCompletedEvent : handles
+    NotificationService ..> PaymentFailedEvent : handles
+    Customer "1" --> "0..*" Notification
 }
 
-' ===== SETTLEMENT AND RECONCILIATION =====
+' ===== SETTLEMENT AND RECONCILIATION (Person 3, unchanged) =====
 package "Reconciliation" {
     class SettlementFile {
         -fileName: String
@@ -313,7 +594,9 @@ package "Reconciliation" {
     }
 
     SettlementFile "1" *-- "1..*" SettlementRecord
+    SettlementFile "0..*" --> "1" Biller
     ReconciliationReport "1" *-- "0..*" ReconciliationDiscrepancy
+    ReconciliationReport "0..1" --> "1" SettlementFile
     SettlementRecord "0..*" --> "0..1" Payment
     ReconciliationService --> SettlementFile
     ReconciliationService --> ReconciliationReport
@@ -322,37 +605,60 @@ package "Reconciliation" {
 ' ===== APPLICATION SERVICES =====
 package "Application Services" {
     class PaymentService {
-        +createPayment(): Payment
-        +processPayment(payment: Payment): void
-        +handleCallback(data: String): void
-    }
-
-    class WalletService {
-        +placeHold(wallet: Wallet, amount: BigDecimal): Hold
-        +captureHold(hold: Hold): void
-        +releaseHold(hold: Hold): void
-    }
-
-    class BillInquiryService {
-        +inquire(biller: Biller, reference: String): BigDecimal
+        +pay(idempotencyKey: String, req: PayRequest): PaymentRecord
+        +getPayment(id: Long): PaymentRecord
+        +processPayment(payment: Payment, recipient: String, channel: NotificationChannel): String
+        +handleCallback(body: String): void
+        +requeryUnknownPayments(): void
+        +requeryUnknownPayment(paymentId: Long): void
     }
 
     PaymentService --> WalletService
-    PaymentService --> FeeCalculator
     PaymentService --> FraudCheckService
-    PaymentService --> IdempotencyService
-    PaymentService --> NotificationService
-    PaymentService --> Commission
-    BillInquiryService --> BillInquiryProvider
-    WalletService --> Wallet
+    PaymentService --> BillerCatalogService
+    PaymentService --> PaymentRepository
+    PaymentService --> FeeCalculator
+    PaymentService --> CommissionService
     PaymentService --> Payment
+    PaymentService ..> PaymentSubmissionProvider
+    PaymentService ..> PaymentStatusProvider
+    PaymentService ..> PaymentCompletedEvent : publishes
+    PaymentService ..> PaymentFailedEvent : publishes
+    BillInquiryService ..> BillInquiryProvider
 }
+
+note right of SubmittedState
+  SubmittedState represents the brief's
+  state "SentToBiller".
+end note
+
+note right of PaymentState
+  State pattern: every state class
+  overrides only the moves that are
+  legal from it. Any other move throws
+  IllegalStateException.
+end note
+
+note right of BillerAdapter
+  Adapter pattern: each biller keeps its own
+  adapter. The adapters only translate the
+  biller's reply into a SubmissionResult.
+  PaymentService decides the state.
+end note
+
+note right of FraudChecker
+  Chain of Responsibility pattern:
+  account block, then velocity,
+  then daily limit.
+  The first check that fails stops the chain.
+end note
 
 note right of FraudCheckService
   Basic daily limit: 5,000 EGP
   Verified daily limit: 30,000 EGP
   Minimum payment: 5 EGP
   Maximum payment: 10,000 EGP
+  (limits apply to the bill amount, without fee)
   More than 5 payments in 60 seconds:
   block account for 10 minutes.
 end note
@@ -365,18 +671,31 @@ note right of FeeCalculator
   Promotion can make fee zero.
 end note
 
-note right of Commission
-  Agent commission = 40% of service fee.
-  Credit only after successful payment.
+note right of CommissionService
+  Agent commission = 40% of the service fee.
+  The rate comes from CommissionRateProvider.
+  Credited to the agent wallet only after
+  a successful payment.
 end note
 
 note right of NotificationService
-  Retry failed notifications up to 3 times.
+  Observer pattern: reacts to the payment events.
+  Command pattern: each send is a command.
+  Failed notifications are retried: 4 attempts
+  in total (1 first try and 3 retries), then
+  the notification is marked UNDELIVERED.
   Notification failure does not reverse payment.
 end note
 
 note right of UnknownState
   Keep wallet funds held until
   the biller confirms the result.
+  Never refunded automatically.
+end note
+
+note right of PaymentRecord
+  Duplicate requests (hard case 1) are stopped by
+  the unique (customer_id, idempotency_key)
+  constraint on the payments table.
 end note
 @enduml

@@ -1,8 +1,10 @@
 package com.paylink.paylink.Payment;
 
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
-import com.paylink.paylink.AccountsAndWallet.Accounts.repository.CustomerRepository; // CHECK path
+import com.paylink.paylink.AccountsAndWallet.Accounts.repository.CustomerRepository;
+import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Hold;
 import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Wallet;
+import com.paylink.paylink.AccountsAndWallet.Wallet.exception.InsufficientFundsException;
 import com.paylink.paylink.AccountsAndWallet.Wallet.service.WalletService;
 import com.paylink.paylink.BillerCatalog.BillerCatalogService;
 import com.paylink.paylink.BillerCatalog.Service;
@@ -11,6 +13,8 @@ import com.paylink.paylink.BillerIntegration.PaymentStatusProvider;
 import com.paylink.paylink.BillerIntegration.PaymentSubmissionProvider;
 import com.paylink.paylink.BillerIntegration.SubmissionResult;
 import com.paylink.paylink.BillerIntegration.SubmissionResult.Status;
+import com.paylink.paylink.FeesAndCommissions.service.CommissionService;
+import com.paylink.paylink.FeesAndCommissions.service.FeeCalculationService;
 import com.paylink.paylink.FraudChecks.FraudCheckService;
 import com.paylink.paylink.Notifications.events.PaymentCompletedEvent;
 import com.paylink.paylink.Notifications.events.PaymentFailedEvent;
@@ -46,6 +50,8 @@ public class PaymentService {
   private final FraudCheckService fraudCheckService;
   private final PaymentRepository paymentRepository;
   private final CustomerRepository customerRepository;
+  private final FeeCalculationService feeCalculationService;
+  private final CommissionService commissionService;
 
   public PaymentService(
       ApplicationEventPublisher eventPublisher,
@@ -53,13 +59,17 @@ public class PaymentService {
       WalletService walletService,
       FraudCheckService fraudCheckService,
       PaymentRepository paymentRepository,
-      CustomerRepository customerRepository) {
+      CustomerRepository customerRepository,
+      FeeCalculationService feeCalculationService,
+      CommissionService commissionService) {
     this.eventPublisher = eventPublisher;
     this.catalog = catalog;
     this.walletService = walletService;
     this.fraudCheckService = fraudCheckService;
     this.paymentRepository = paymentRepository;
     this.customerRepository = customerRepository;
+    this.feeCalculationService = feeCalculationService;
+    this.commissionService = commissionService;
   }
 
   // ===================== used by PaymentController =====================
@@ -83,26 +93,33 @@ public class PaymentService {
     if (!service.getBiller().getId().equals(req.billerId())) {
       throw new IllegalArgumentException("Service does not belong to this biller");
     }
+    if (req.agentId() != null) {
+      // US-21: fail now if the agent has no wallet, not after the biller was already paid.
+      walletService.getByAgentId(req.agentId());
+    }
     Wallet wallet = walletService.getByCustomerId(req.customerId());
-    BigDecimal fee = BigDecimal.ZERO; // TODO: call the FeeCalculator when it is finished
+    BigDecimal fee =
+        feeCalculationService.calculateFee(
+            service.getId(), req.amount(), service.getBiller().getId(), LocalDateTime.now());
 
     // The unique (customer_id, idempotency_key) constraint is the backstop if two identical
     // requests arrive at the same moment.
-    PaymentRecord record =
-        paymentRepository.saveAndFlush(
-            new PaymentRecord(
-                req.customerId(),
-                req.serviceId(),
-                req.billReference(),
-                req.amount(),
-                fee,
-                req.amount().add(fee),
-                idempotencyKey));
+    PaymentRecord newRecord =
+        new PaymentRecord(
+            req.customerId(),
+            req.serviceId(),
+            req.billReference(),
+            req.amount(),
+            fee,
+            req.amount().add(fee),
+            idempotencyKey);
+    newRecord.setAgentId(req.agentId());
+    PaymentRecord record = paymentRepository.saveAndFlush(newRecord);
 
     BillPayment payment =
         new BillPayment(
             record.getId(), req.amount(), fee, customer, wallet, req.billReference(), service);
-    String reason = processPayment(payment, recipientOf(record), NotificationChannel.SMS);
+    String reason = processPayment(payment, recipientOf(payment), NotificationChannel.SMS);
     sync(record, payment, reason);
     return record;
   }
@@ -138,15 +155,15 @@ public class PaymentService {
     Payment payment = toPayment(record);
     String reason = null;
     if ("success".equalsIgnoreCase(status)) {
-      // TODO: capture the wallet hold.
+      walletService.captureHold(holdOf(payment).getId());
       payment.complete();
-      publishCompleted(payment, recipientOf(record), NotificationChannel.SMS);
+      publishCompleted(payment, recipientOf(payment), NotificationChannel.SMS);
     } else if ("failed".equalsIgnoreCase(status)) {
-      // TODO: release the wallet hold.
+      walletService.releaseHold(holdOf(payment).getId());
       payment.fail();
       payment.refund();
       reason = "The biller reported that the payment failed";
-      publishFailed(payment, recipientOf(record), NotificationChannel.SMS);
+      publishFailed(payment, recipientOf(payment), NotificationChannel.SMS);
     } else {
       throw new IllegalArgumentException("Unknown callback status");
     }
@@ -188,16 +205,16 @@ public class PaymentService {
 
     switch (queryBiller(payment)) {
       case COMPLETED -> {
-        // TODO: capture the wallet hold.
+        walletService.captureHold(holdOf(payment).getId());
         payment.complete();
-        publishCompleted(payment, recipientOf(record), NotificationChannel.SMS);
+        publishCompleted(payment, recipientOf(payment), NotificationChannel.SMS);
       }
       case FAILED -> {
-        // TODO: release the wallet hold.
+        walletService.releaseHold(holdOf(payment).getId());
         payment.fail();
         payment.refund();
         reason = "The biller refused the payment";
-        publishFailed(payment, recipientOf(record), NotificationChannel.SMS);
+        publishFailed(payment, recipientOf(payment), NotificationChannel.SMS);
       }
       default -> {
         // still unknown: money stays held, never refunded automatically (D-2, D-8)
@@ -253,8 +270,15 @@ public class PaymentService {
       return "Rejected by fraud checks (payment limit, velocity or blocked account)";
     }
 
-    // TODO: wallet hold of totalAmount; if the balance is not enough: payment.reject(); return
-    // reason.
+    // US-12: the money is held before the biller is called.
+    try {
+      payment.setHold(
+          walletService.placeHold(
+              payment.getWallet().getId(), payment.getId(), payment.getTotalAmount()));
+    } catch (InsufficientFundsException e) {
+      payment.reject();
+      return "Insufficient wallet balance";
+    }
     payment.holdFunds();
     payment.submit();
 
@@ -263,12 +287,13 @@ public class PaymentService {
 
     switch (result.getStatus()) {
       case COMPLETED -> {
-        // TODO: capture the wallet hold, credit agent commission if it was an agent payment.
+        walletService.captureHold(holdOf(payment).getId());
+        // the agent commission (US-21) is credited in sync(), once the payment is stored Completed
         payment.complete();
         publishCompleted(payment, recipient, channel);
       }
       case FAILED -> {
-        // TODO: release the wallet hold (US-12).
+        walletService.releaseHold(holdOf(payment).getId());
         payment.fail();
         payment.refund();
         reason = "The biller refused the payment";
@@ -282,8 +307,19 @@ public class PaymentService {
 
   // ===================== helpers =====================
 
+  // A payment rebuilt from the database has no hold in memory, so it is looked up by payment id.
+  private Hold holdOf(Payment payment) {
+    if (payment.getHold() == null) {
+      payment.setHold(walletService.getHoldByPaymentId(payment.getId()));
+    }
+    return payment.getHold();
+  }
+
   private void sync(PaymentRecord record, Payment payment, String reason) {
     String newStatus = statusOf(payment);
+    boolean justCompleted =
+        "COMPLETED".equals(newStatus) && !"COMPLETED".equals(record.getStatus());
+
     if ("UNKNOWN".equals(newStatus) && !"UNKNOWN".equals(record.getStatus())) {
       record.setRetryCount(0);
       record.setNextRetryAt(LocalDateTime.now().plusMinutes(RETRY_GAPS_MINUTES[0]));
@@ -296,6 +332,12 @@ public class PaymentService {
       record.setReason(reason);
     }
     paymentRepository.save(record);
+
+    // US-21: 40% of the service fee goes to the agent, only when the payment completes.
+    if (justCompleted && record.getAgentId() != null) {
+      commissionService.calculateAndCreditCommission(
+          record.getAgentId(), payment.getId(), payment.getFee());
+    }
   }
 
   private static String statusOf(Payment payment) {
@@ -325,8 +367,8 @@ public class PaymentService {
     };
   }
 
-  private static String recipientOf(PaymentRecord r) {
-    return String.valueOf(r.getCustomerId()); // TODO: use the customer's phone number
+  private static String recipientOf(Payment payment) {
+    return payment.getInitiatedBy().getPhoneNumber();
   }
 
   // Rebuilds the payment object (with its state) from the stored row.
