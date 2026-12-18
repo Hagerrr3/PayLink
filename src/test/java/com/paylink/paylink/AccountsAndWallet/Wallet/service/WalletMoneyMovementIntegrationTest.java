@@ -55,12 +55,14 @@ class WalletMoneyMovementIntegrationTest {
         jdbcTemplate.queryForObject(
             "select service_id from services order by service_id limit 1", Long.class);
     return jdbcTemplate.queryForObject(
-        "insert into payments (payment_reference, customer_id, service_id, amount, service_fee, total_amount) "
-            + "values (?, ?, ?, ?, 0, ?) returning payment_id",
+        "insert into payments (payment_reference, customer_id, service_id, bill_reference, "
+            + "idempotency_key, amount, service_fee, total_amount) "
+            + "values (?, ?, ?, 'TEST-BILL', ?, ?, 0, ?) returning payment_id",
         Long.class,
         "T-" + UUID.randomUUID(),
         customerId,
         serviceId,
+        "K-" + UUID.randomUUID(),
         new BigDecimal(amount),
         new BigDecimal(amount));
   }

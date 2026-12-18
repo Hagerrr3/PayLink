@@ -2,7 +2,6 @@ package com.paylink.paylink.Payment;
 
 import com.paylink.paylink.AccountsAndWallet.Accounts.domain.Customer;
 import com.paylink.paylink.AccountsAndWallet.Wallet.domain.Wallet;
-// import com.paylink.paylink.BillerCatalog.Service;
 import com.paylink.paylink.Payment.State.InitiatedState;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -15,9 +14,7 @@ public abstract class Payment {
   private LocalDateTime createdAt;
 
   private PaymentState currentState;
-  //     private Hold hold;
   private Customer initiatedBy;
-  //     private AgentRole processedBy;
   private Wallet wallet;
 
   public Payment(Long id, BigDecimal amount, BigDecimal fee, Customer initiatedBy, Wallet wallet) {
@@ -87,14 +84,10 @@ public abstract class Payment {
     return currentState;
   }
 
-  //     // public Hold getHold() { return hold; }
-  //     // public void setHold(Hold hold) { this.hold = hold; }
   public Customer getInitiatedBy() {
     return initiatedBy;
   }
 
-  //     // public AgentRole getProcessedBy() { return processedBy; }
-  //     // public void setProcessedBy(AgentRole processedBy) { this.processedBy = processedBy; }
   public Wallet getWallet() {
     return wallet;
   }

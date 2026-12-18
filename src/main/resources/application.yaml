@@ -29,6 +29,14 @@ paylink:
       full-name: ${INITIAL_ADMIN_NAME:}
       email: ${INITIAL_ADMIN_EMAIL:}
       password: ${INITIAL_ADMIN_PASSWORD:}
+  billers:
+    electroco:
+      url: http://localhost:8081
+      secret: ${ELECTROCO_SECRET:dev-only-secret}
+    aquaco:
+      url: http://localhost:8082
+    topupnet:
+      url: http://localhost:8083
 
 management:
   endpoints:

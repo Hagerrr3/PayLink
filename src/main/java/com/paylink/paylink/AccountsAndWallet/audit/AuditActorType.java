@@ -7,5 +7,6 @@ public enum AuditActorType {
   CUSTOMER,
   AGENT,
   STAFF,
-  SYSTEM
+  SYSTEM,
+  ADMIN
 }

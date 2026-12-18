@@ -1,13 +1,11 @@
-package com.paylink.paylink.BillerIntegration;
+package com.paylink.paylink.BillerCatalog;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.paylink.paylink.BillerCatalog.BillInquiryService;
-import com.paylink.paylink.BillerCatalog.Biller;
-import com.paylink.paylink.BillerCatalog.Service;
+import com.paylink.paylink.BillerIntegration.ElectroCoAdapter;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -15,7 +13,8 @@ import org.junit.jupiter.api.Test;
 class BillInquiryServiceTest {
 
   private final ElectroCoAdapter adapter = mock(ElectroCoAdapter.class);
-  private final BillInquiryService inquiryService = new BillInquiryService();
+  private final BillInquiryService inquiryService =
+      new BillInquiryService(mock(BillerCatalogService.class));
 
   private Service newService(boolean active) {
     return new Service(

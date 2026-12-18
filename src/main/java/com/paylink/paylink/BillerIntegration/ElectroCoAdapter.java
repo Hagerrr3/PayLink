@@ -15,14 +15,19 @@ import java.util.HexFormat;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+@org.springframework.stereotype.Component
 public class ElectroCoAdapter extends BillerAdapter
-    implements BillInquiryProvider, PaymentSubmissionProvider {
+    implements BillInquiryProvider, PaymentSubmissionProvider, PaymentStatusProvider {
 
   private final String baseUrl;
   private final String secret;
   private final HttpClient client = HttpClient.newHttpClient();
 
-  public ElectroCoAdapter(String baseUrl, String secret) {
+  public ElectroCoAdapter(
+      @org.springframework.beans.factory.annotation.Value("${paylink.billers.electroco.url}")
+          String baseUrl,
+      @org.springframework.beans.factory.annotation.Value("${paylink.billers.electroco.secret}")
+          String secret) {
     this.baseUrl = baseUrl;
     this.secret = secret;
   }
@@ -113,6 +118,21 @@ public class ElectroCoAdapter extends BillerAdapter
       }
       return new SubmissionResult(Status.UNKNOWN, null);
     }
+  }
+
+  // US-13, US-14: asks ElectroCo what happened to a payment whose answer was lost or late.
+  @Override
+  public SubmissionResult queryStatus(Long paymentId) {
+    String path = "/payments/" + paymentId;
+    HttpRequest request =
+        HttpRequest.newBuilder()
+            .uri(URI.create(baseUrl + path))
+            .timeout(Duration.ofSeconds(10))
+            .header("Accept", "application/json")
+            .header("X-Signature", sign(path))
+            .GET()
+            .build();
+    return sendStatusQuery(client, request);
   }
 
   // v2: every request carries an HMAC-SHA256 signature of its body (or path, for a GET).
